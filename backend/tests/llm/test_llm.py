@@ -71,7 +71,10 @@ def test_modeles_charges_et_vram():
 def test_schema_d_intention_contraint_aux_39_colonnes():
     schema = intent_schema(COLUMN_NAMES)
     assert schema["properties"]["columns"]["items"]["enum"] == COLUMN_NAMES
-    assert len(COLUMN_NAMES) == 39 and schema["required"] == ["aggregated", "columns"]
+    assert len(COLUMN_NAMES) == 39
+    assert schema["required"] == ["tool", "chart", "aggregated", "columns"]
+    assert schema["properties"]["tool"]["enum"] == ["data", "glossary"]
+    assert schema["properties"]["chart"]["enum"] == ["none", "bar", "line", "pie"]
 
 
 def test_parse_intention_ecarte_les_colonnes_inconnues_et_les_doublons():
@@ -174,3 +177,18 @@ def test_substitutions_signalees():
         ("wilaya", "code_agence", 0.7), ("top_carte", "score_appetence_carte", 0.4),
     ]
     assert substitutions(needs, {"age"}) == []  # besoin non couvert : pas une substitution
+
+
+def test_parse_intention_routage_et_graphique():
+    raw = json.dumps({"tool": "glossary", "chart": "pie", "aggregated": True, "columns": []})
+    intent = parse_intent(raw, COLUMN_NAMES)
+    assert (intent.tool, intent.chart) == ("glossary", "pie")
+
+
+@pytest.mark.parametrize(
+    "extra", [{}, {"tool": "pirate", "chart": "scatter"}, {"tool": 3, "chart": None}]
+)
+def test_parse_intention_routage_absent_ou_inconnu_prend_les_valeurs_restrictives(extra):
+    raw = json.dumps({"aggregated": True, "columns": ["age"], **extra})
+    intent = parse_intent(raw, COLUMN_NAMES)
+    assert (intent.tool, intent.chart) == ("data", "none")

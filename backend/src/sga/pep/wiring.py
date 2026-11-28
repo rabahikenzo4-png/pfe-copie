@@ -12,22 +12,32 @@ from sga.graph.client import get_driver
 from sga.graph.history import GraphHistory
 from sga.graph.inference_store import GraphReleaseHistory
 from sga.llm.client import OllamaClient
+from sga.llm.embed import OllamaEmbedder
 from sga.pdp import DEFAULT_POLICY
 from sga.pep.gateway import GovernanceGateway
 from sga.pep.pipeline import CopilotPipeline
 from sga.tools.executor import SqlExecutor
 from sga.tools.inference import InferenceDetector
 from sga.tools.inference_pg import PgGroupSource
+from sga.tools.rag import RagService
+from sga.tools.rag_pg import PgPassageStore
 
 DEFAULT_APP_READER_DSN = "postgresql://sga_app_reader:change-me@localhost:5432/sga"
 DEFAULT_AUDIT_WRITER_DSN = "postgresql://sga_audit_writer:change-me@localhost:5432/sga"
 DEFAULT_INFERENCE_DSN = "postgresql://sga_inference:change-me@localhost:5432/sga"
+DEFAULT_RAG_DSN = "postgresql://sga_rag_reader:change-me@localhost:5432/sga"
 
 
 def build_inference_detector(driver: Driver) -> InferenceDetector:
     """Détecteur d'attaques par différence : groupes lus sous `sga_inference`, historique Neo4j."""
     source = PgGroupSource(os.environ.get("SGA_INFERENCE_DSN", DEFAULT_INFERENCE_DSN))
     return InferenceDetector(source, GraphReleaseHistory(driver), k=DEFAULT_POLICY.k)
+
+
+def build_rag_service() -> RagService:
+    """RAG : embeddings Ollama, recherche sous `sga_rag_reader` (row-level security)."""
+    store = PgPassageStore(os.environ.get("SGA_RAG_DSN", DEFAULT_RAG_DSN))
+    return RagService(OllamaEmbedder(), store)
 
 
 @lru_cache
@@ -38,5 +48,5 @@ def get_pipeline() -> CopilotPipeline:
     gateway = GovernanceGateway(audit, GraphHistory(driver))
     return CopilotPipeline(
         OllamaClient(), executor, gateway, build_inference_detector(driver),
-        hash_salt=os.environ.get("SGA_HASH_SALT", "dev-salt"),
+        hash_salt=os.environ.get("SGA_HASH_SALT", "dev-salt"), rag=build_rag_service(),
     )  # fmt: skip

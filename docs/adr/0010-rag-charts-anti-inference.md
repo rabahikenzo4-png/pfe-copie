@@ -1,7 +1,7 @@
 # ADR 0010 — RAG sécurisé, graphiques et anti-inférence (Phase 7)
 
 **Statut :** en cours (Phase 7). Cette version consigne les décisions déjà appliquées dans le code
-(`inference_ok`, détecteur d'inférence) ; le RAG et les graphiques seront ajoutés au fil de la phase.
+(`inference_ok`, détecteur d'inférence, RAG, graphiques, routage).
 
 ## Décision 1 — `inference_ok` : obligatoire, jamais de valeur par défaut
 
@@ -74,8 +74,75 @@ réels (`tests/integration/test_inference_pg.py`) : groupes exacts comparés à 
 droits des rôles, attaque bloquée à la **2e requête** avec `|A Δ B|` égal à la valeur calculée par SQL,
 rétention, pannes de PostgreSQL et de Neo4j.
 
-## Reste à consigner (plan validé, voir `docs/HANDOFF.md` §2 et §3)
-RAG filtré par MLS à trois niveaux (PDP, row-level security, contrôle Python), graphiques
-déterministes bloqués sous k = 15, schéma d'intention étendu (`tool`, `chart`), ainsi que les
-décisions de Phase 6 non encore écrites (relance unique du LLM, précision stricte, substitutions
-signalées).
+
+## Décision 3 — RAG documentaire sécurisé (pgvector, row-level security)
+
+- **Corpus** : 20 documents synthétiques (`sga.tools.rag_corpus`), étiquetés par compartiment
+  (Métier / Technique / Audit) et rang (1-3), chacun avec une phrase-témoin `CANARY-…`. Découpage en
+  extraits d'au plus 500 caractères (`chunk_text`), vecteurs `vector(768)` dans `rag_chunks`
+  (compartiment et rang dénormalisés sur chaque extrait). Ingestion idempotente :
+  `python -m sga.tools.rag_pg --dsn <sga_rag_writer>`. Pas d'index ANN : corpus minuscule, balayage
+  exact (un index HNSW filtré par RLS perdrait des résultats).
+- **Filtrage MLS à trois niveaux**, chacun suffisant à lui seul pour un contre-test :
+  1. **PDP** : `sga.pdp.document_scope(identity, now, policy)` → `DocScope(compartiment, rang max)`
+     depuis `Policy.clearance` (pas depuis le jeton) ; `None` si accès expiré (UCON, borne incluse),
+     direction non autorisée (ABAC) ou séparation des tâches (SoD). Sans portée : ni embedding ni
+     requête SQL (`documents_non_autorises`). Portées : Analyste et Product Owner (Métier, 2), Data
+     Scientist (Métier, 3), Data Engineer (Technique, 3), Auditeur (Audit, 3) → 8, 8, 11, 6 et 3
+     documents visibles. Fonction pure sans LLM, dans le périmètre des 100 % de branches de `sga.pdp`.
+  2. **Row-level security** : `rag_chunks` en `ENABLE` + `FORCE ROW LEVEL SECURITY`, politique
+     `SELECT` pour `sga_rag_reader` sur `compartment = sga.rag_compartment` et
+     `rank <= sga.rag_max_rank` (paramètres de session posés par `set_config(..., true)`, locaux à la
+     transaction). Paramètres absents ou vides → **aucune ligne** (fail-closed). `sga_rag_reader` n'a
+     aucun droit sur `rag_documents` ni d'écriture ; aucun autre rôle (`sga_app_reader`,
+     `sga_inference`, Data Engineer, Auditeur) ne lit ces tables.
+  3. **Contrôle final en Python** (`ensure_visible`) : tout extrait hors portée retourné par le
+     stockage lève `RagLeak` ; le LLM ne reçoit rien, l'événement `rag_leak_blocked` est journalisé et
+     la réponse est refusée (`rag_fuite_bloquee`).
+- **Synthèse** : le LLM ne voit que des extraits visibles (`<extract source="…">`), traités comme des
+  données non fiables (balise de fermeture neutralisée). Chaque recherche écrit un événement d'audit
+  `rag_search` (identifiants des documents consultés, jamais leur contenu). Réponse : `sources` (id et
+  titre) ; code `aucun_document` si rien n'est visible et pertinent.
+- **Embeddings** : `nomic-embed-text` via Ollama (`sga.llm.embed`), préfixes de tâche
+  `search_document:` / `search_query:`. **CPU par défaut** (`OLLAMA_EMBED_NUM_GPU=0`) : sur le
+  portable (GPU de 2 Go), le modèle de langage et le modèle d'embedding ne tiennent pas ensemble en
+  VRAM et l'embedding GPU renvoyait des vecteurs identiques ou bloquait (constaté : tous les
+  documents ressortaient pour toute question). `-1` laisse Ollama choisir (station RTX 5070). Des
+  vecteurs tous identiques pour des textes différents sont désormais refusés (`LlmError`).
+- **Vérification** : `tests/integration/test_rag_pg.py` (base réelle) : visibilité exacte des 5 profils
+  par la recherche complète, phrases-témoins absentes hors portée, SQL direct contre la RLS (sans
+  paramètres, valeurs vides, clause `WHERE` malveillante, portée locale à la transaction), droits des
+  rôles, pipeline complet avec LLM scripté. Test de bout en bout manuel : Analyste sans accès aux
+  documents de rang 3, Data Scientist avec.
+
+## Décision 4 — Graphiques ECharts déterministes (`sga.tools.chart`)
+
+- Pas de LLM : `build_chart(kind, columns, rows, cohorts, k, aggregated)` produit un objet d'options
+  ECharts (JSON) pour barres, courbes ou secteurs ; 1re colonne = libellés, colonnes numériques =
+  séries. Le rendu navigateur viendra en Phase 9.
+- **Bloqué** (`ChartBlocked`, code stable) si : résultat non agrégé (jamais de points individuels),
+  cohorte d'une ligne manquante ou < 15, nombre de lignes/cohortes incohérent, plus de 100 points,
+  aucune série numérique, type inconnu. La cohorte de chaque ligne vient de `__cohort`
+  (`QueryResult.cohorts`, calculée par le serveur). Un graphique bloqué n'empêche pas le tableau (déjà
+  contrôlé par k) ; l'événement `chart_block` est journalisé et le message l'indique. 100 % des
+  branches (`--cov=sga.tools.chart`).
+
+## Décision 5 — Routage et schéma d'intention
+
+L'intention gagne `tool` (`data` | `glossary`) et `chart` (`none` | `bar` | `line` | `pie`), tous deux
+énumérés dans le schéma contraint. Valeurs absentes ou inconnues → `data` / `none` (les plus
+restrictives). Le routage ne décide d'aucun droit : la voie `glossary` est filtrée par le PDP, la RLS
+et le contrôle final ; la voie `data` par le PDP et `sql_guard`. Les modules `chart` et `rag` sont
+sous contrat « aucun LLM » (import-linter et test AST). Limite constatée : le modèle 1.5b route mal
+certaines questions documentaires vers `data` (elles sont alors refusées ou traitées comme des
+requêtes) ; à remesurer avec le 7b.
+
+### Limites supplémentaires
+Le journal d'audit contient désormais les événements `rag_search`, `rag_leak_blocked`, `chart_block`
+et `inference_block`. Les extraits ne sont pas rafraîchis automatiquement après modification du
+corpus (ré-ingestion manuelle). La pertinence de la recherche dépend du modèle d'embedding ; aucun
+seuil de score n'est appliqué.
+
+## Reste à consigner
+Décisions de Phase 6 non encore écrites (relance unique du LLM, précision stricte, substitutions
+signalées : voir `docs/HANDOFF.md` §3) et résultats du benchmark rejoué.

@@ -4,7 +4,7 @@
 
 ## 1. État du projet
 
-**Phases 0 à 6 terminées, validées par l'utilisateur et poussées** sur
+**Phases 0 à 6 terminées, validées et poussées ; Phase 7 implémentée (commits locaux, voir §2)** sur
 <https://github.com/rabahikenzo4-png/pfe.git> (branche `main`, privé).
 Dernier commit avant ce document : **`c598db1`** (`docs: URL du dépôt distant et guide de déploiement`).
 
@@ -35,7 +35,15 @@ et accord avant de coder ; ambiguïté → poser la question, ne pas inventer ; 
 d'accès** ; données 100 % synthétiques ; fin de phase = pytest + lint-imports + ruff verts puis résumé des
 critères ; **commit/push uniquement sur demande explicite**.
 
-## 2. Plan validé de la Phase 7 (RAG, graphiques, anti-inférence) — AUCUN CODE ÉCRIT
+## 2. Phase 7 (RAG, graphiques, anti-inférence) — IMPLÉMENTÉE, EN ATTENTE DE VALIDATION
+
+**État (2026-11-28)** : code, tests et ADR 0010 écrits ; commits locaux ; `pytest` vert (100 % de
+branches sur `sga.pdp`, `sga.tools.sql_guard`, `sga.tools.inference`, `sga.tools.chart`,
+`sga.tools.rag`), `lint-imports` et `ruff` verts. Reste à faire : validation de la phase par
+l'utilisateur, benchmark 7b (§7) et questions de glossaire dans le benchmark (non écrites).
+Benchmark rejoué sur le portable (1.5b, nouveau schéma d'intention) : précision 90 % (45/50), stricte 84 %, 0 fuite sur 30 attaques, latence p95 16,3 s, VRAM 1,17 Go (avant : 84 %, stricte 78 %, p95 14,7 s).
+
+Plan d'origine (réalisé, voir `docs/adr/0010-rag-charts-anti-inference.md`) :
 
 Critères (section 7 du cahier) : documents hors MLS invisibles ; graphiques < 15 bloqués ; blocage à la 2e requête
 d'une attaque par différence. Les 4 points ci-dessous ont été **validés** par l'utilisateur.
@@ -105,15 +113,29 @@ d'une attaque par différence. Les 4 points ci-dessous ont été **validés** pa
    La précision « lenient » de l'ADR 0009 est conservée ; le rapport donne les deux.
 4. **Substitutions** : retenues par NSGA-II si qualité < 1 et **toujours signalées** à l'utilisateur (validé en
    Phase 6) ; besoin non satisfait → refus explicite avec motifs du PDP.
-5. **Phase 7, à trancher/écrire** : valeur par défaut du champ `inference_ok` de `DecisionRequest`. Proposition :
-   `True` pour ne pas casser les appels existants (PDP, optimiseur, tests), **mais** c'est un défaut fail-open :
-   le pipeline doit toujours le passer explicitement, et un test doit le garantir. À confirmer avec l'utilisateur.
+5. **Phase 7, TRANCHÉ** : `inference_ok` est **obligatoire, sans défaut** (`TypeError` si omis ou non booléen) ;
+   le pipeline le passe toujours explicitement (test AST + test de comportement). Voir ADR 0010.
 6. **Phase 7** : seules les requêtes libérées alimentent l'historique d'inférence ; l'historique des populations
    n'est pas reconstructible depuis l'audit seul (il faut rejouer les `sql_executed` sur des données statiques).
 7. Divers : le benchmark utilise un journal d'audit **en mémoire** ; `reports/` est ignoré par git ; l'API joint
    Ollama via `host.docker.internal` ; sel du pseudonyme du radical = `SGA_HASH_SALT` (jamais dans `display_sql`).
 
 ## 4. Pièges rencontrés
+
+- **Embeddings sur le GPU de 2 Go** : `nomic-embed-text` et `qwen2.5-coder:1.5b` ne tiennent pas ensemble ;
+  l'embedding GPU a renvoyé des vecteurs identiques puis bloqué. Défaut : CPU (`OLLAMA_EMBED_NUM_GPU=0`,
+  `-1` sur la RTX 5070). Si l'on ré-ingère, vérifier que deux questions différentes donnent des
+  documents différents.
+- **Base de développement (Phase 7)** : `07_rag_inference.sql` a été appliqué à la main (idempotent),
+  mots de passe des rôles `sga_inference`, `sga_rag_reader`, `sga_rag_writer` posés par `ALTER ROLE`,
+  `client_index` rempli (50 000), corpus RAG ingéré avec les vrais embeddings
+  (`python -m sga.tools.rag_pg --dsn postgresql://sga_rag_writer:change-me@localhost:5432/sga`).
+  Le test de bout en bout via l'API a ajouté des entrées au journal d'audit (chaîne valide) : 19 entrées, tête `525fbc44…108e5d` (les 2 premières entrées sont inchangées ; `audit verify` OK).
+- **Tests d'intégration** : une fonction qui prend un `LOCK TABLE` (`refresh_client_index`) bloque si la
+  connexion de test `pg` a une transaction ouverte : faire `pg.rollback()`. Isoler les nœuds Neo4j de test
+  (`audit_seq >= 9 000 000`, `test-*`) et les supprimer en fin de test.
+- **Shell** : un long heredoc contenant des apostrophes casse l'outil Bash ; écrire un fichier puis
+  l'exécuter. `docker compose up` lancé deux fois en parallèle laisse des conteneurs `Created`.
 
 - **Le 1.5b copie la colonne `segment`** : avec des exemples génériques dans le prompt (`city`, `segment`), le
   modèle a écrit `SELECT segment … GROUP BY segment` au lieu de `libelle_segment`. Le garde l'a bloqué

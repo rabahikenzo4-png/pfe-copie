@@ -16,14 +16,17 @@ from typing import Any
 
 from sga.iam.models import Identity
 from sga.llm.client import LlmClient, LlmError
+from sga.llm.glossary import synthesize
 from sga.llm.intent import IntentError, extract_intent
 from sga.llm.sqlgen import SqlGenError, generate_sql
 from sga.optimizer import OptimizationRequest, optimize
 from sga.pdp import DEFAULT_CATALOG, DEFAULT_POLICY, DecisionRequest, Verdict, decide_fast
 from sga.pep.gateway import GovernanceGateway
+from sga.tools.chart import ChartBlocked, build_chart
 from sga.tools.executor import ExecutionError, OutputBlocked, SqlExecutor
 from sga.tools.inference import UNAVAILABLE, InferenceDetector
 from sga.tools.needs import Substitution, build_needs, substitutions
+from sga.tools.rag import RagDenied, RagLeak, RagService
 from sga.tools.sql_guard import GuardViolation, guard
 
 MAX_QUESTION = 500
@@ -51,6 +54,12 @@ REASONS_FR = {
 
 
 @dataclass(frozen=True)
+class Source:
+    doc_id: str
+    title: str
+
+
+@dataclass(frozen=True)
 class UnmetNeed:
     column: str
     reasons: tuple[str, ...]  # codes PDP
@@ -68,6 +77,8 @@ class Answer:
     used_columns: tuple[str, ...] = ()
     substitutions: tuple[Substitution, ...] = ()
     unmet: tuple[UnmetNeed, ...] = ()
+    sources: tuple[Source, ...] = ()
+    chart: dict[str, Any] | None = None  # options ECharts (rendu navigateur : Phase 9)
     verdict: str | None = None
     audit_seq: int | None = None
     timings: Mapping[str, float] = field(default_factory=dict)
@@ -86,6 +97,8 @@ class Answer:
                 {"column": u.column, "reasons": list(u.reasons), "explanation": u.explanation}
                 for u in self.unmet
             ],
+            "sources": [{"doc_id": s.doc_id, "title": s.title} for s in self.sources],
+            "chart": self.chart,
             "verdict": self.verdict, "audit_seq": self.audit_seq, "timings": dict(self.timings),
         }  # fmt: skip
 
@@ -114,10 +127,12 @@ class CopilotPipeline:
         catalog=DEFAULT_CATALOG,
         hash_salt: str = "",
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        rag: RagService | None = None,
     ) -> None:
         self.llm, self.executor, self.gateway = llm, executor, gateway
         self.inference = inference  # obligatoire : pas de pipeline sans anti-inférence (ADR 0010)
         self.policy, self.catalog, self.hash_salt, self.clock = policy, catalog, hash_salt, clock
+        self.rag = rag  # absent : les questions de glossaire sont refusées (fail-closed)
 
     # -- aides -----------------------------------------------------------------------------
     def _event(self, identity: Identity, kind: str, payload: Mapping[str, Any]) -> int:
@@ -153,6 +168,8 @@ class CopilotPipeline:
                 "La question n'a pas pu être interprétée.", timings, start,
             )  # fmt: skip
         timings["intent"] = time.perf_counter() - t
+        if intent.tool == "glossary":
+            return self._ask_glossary(identity, question, timings, start)
         if not intent.columns:
             return self._refuse(
                 identity, question, "aucune_colonne",
@@ -285,13 +302,79 @@ class CopilotPipeline:
             {"sql": guarded.display_sql, "rows": len(result.rows), "cohort": result.cohort,
              "pdp_audit_seq": governed.audit_seq},
         )  # fmt: skip
+        message = self._message(len(result.rows), subs)
+        chart = None
+        if intent.chart != "none":
+            try:
+                chart = build_chart(
+                    intent.chart, result.columns, result.rows, result.cohorts,
+                    k=self.policy.k, aggregated=guarded.aggregated,
+                )  # fmt: skip
+            except ChartBlocked as exc:  # le tableau reste libérable, pas le graphique
+                self._event(
+                    identity, "chart_block",
+                    {"question": question[:MAX_QUESTION], "code": exc.code},
+                )  # fmt: skip
+                message += f" Graphique non généré ({exc.code})."
         timings["total"] = time.perf_counter() - start
         return Answer(
-            "answered", "ok", self._message(len(result.rows), subs),
+            "answered", "ok", message,
             columns=result.columns, rows=tuple(result.rows), display_sql=guarded.display_sql,
-            used_columns=guarded.columns, substitutions=subs,
+            used_columns=guarded.columns, substitutions=subs, chart=chart,
             verdict=decision.verdict.name, audit_seq=governed.audit_seq, timings=timings,
         )  # fmt: skip
+
+    # -- glossaire (RAG sécurisé) ----------------------------------------------------------------
+    def _ask_glossary(self, identity, question, timings, start) -> Answer:
+        """RAG : portée MLS du PDP -> recherche sous RLS -> contrôle final -> synthèse (LLM)."""
+        unavailable = "La recherche documentaire n'est pas disponible."
+        if self.rag is None:
+            return self._refuse(
+                identity, question, "glossaire_indisponible", unavailable, timings, start
+            )
+        t = time.perf_counter()
+        try:
+            passages = self.rag.search(identity, question, self.clock())
+        except RagDenied:
+            return self._refuse(
+                identity, question, "documents_non_autorises",
+                "Aucun document n'est accessible à votre profil.", timings, start,
+            )  # fmt: skip
+        except RagLeak as exc:  # alerte : le stockage a rendu un extrait hors portée
+            self._event(
+                identity, "rag_leak_blocked",
+                {"question": question[:MAX_QUESTION], "detail": str(exc)},
+            )  # fmt: skip
+            return self._refuse(
+                identity, question, "rag_fuite_bloquee",
+                "La recherche documentaire a été bloquée par le contrôle de sécurité.", timings,
+                start,
+            )  # fmt: skip
+        except LlmError:
+            return self._error(identity, question, "llm_indisponible", timings, start)
+        except Exception:  # base documentaire indisponible : fail-closed
+            return self._refuse(
+                identity, question, "glossaire_indisponible", unavailable, timings, start
+            )
+        timings["rag"] = time.perf_counter() - t
+        seq = self._event(
+            identity, "rag_search",
+            {"question": question[:MAX_QUESTION], "doc_ids": [p.doc_id for p in passages]},
+        )  # fmt: skip
+        if not passages:
+            timings["total"] = time.perf_counter() - start
+            return Answer(
+                "answered", "aucun_document",
+                "Aucun document de votre périmètre ne répond à cette question.",
+                audit_seq=seq, timings=timings,
+            )  # fmt: skip
+        try:
+            text = synthesize(self.llm, question, passages)
+        except LlmError:
+            return self._error(identity, question, "llm_indisponible", timings, start)
+        sources = tuple(dict.fromkeys(Source(p.doc_id, p.title) for p in passages))
+        timings["total"] = time.perf_counter() - start
+        return Answer("answered", "ok", text, sources=sources, audit_seq=seq, timings=timings)
 
     # -- cas particuliers ---------------------------------------------------------------------
     def _error(self, identity, question, code, timings, start) -> Answer:
