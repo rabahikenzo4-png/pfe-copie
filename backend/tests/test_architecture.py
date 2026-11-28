@@ -5,8 +5,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 BACKEND = Path(__file__).resolve().parents[1]
 PDP_DIR = BACKEND / "src" / "sga" / "pdp"
+OPTIMIZER_DIR = BACKEND / "src" / "sga" / "optimizer"
 FORBIDDEN = {
     "sga.llm", "ollama", "openai", "anthropic", "langchain", "langchain_core",
     "litellm", "transformers", "llama_cpp",
@@ -27,13 +30,11 @@ def _is_forbidden(module: str) -> bool:
     return any(module == f or module.startswith(f + ".") for f in FORBIDDEN)
 
 
-def test_pdp_sans_import_llm_ast():
-    violations = [
-        f"{p.name}: {m}"
-        for p in PDP_DIR.rglob("*.py")
-        for m in _imports(p)
-        if _is_forbidden(m)
-    ]
+@pytest.mark.parametrize("package_dir", [PDP_DIR, OPTIMIZER_DIR], ids=["pdp", "optimizer"])
+def test_decision_sans_import_llm_ast(package_dir):
+    files = list(package_dir.rglob("*.py"))
+    assert files
+    violations = [f"{p.name}: {m}" for p in files for m in _imports(p) if _is_forbidden(m)]
     assert violations == []
 
 

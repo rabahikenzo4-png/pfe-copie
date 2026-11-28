@@ -20,3 +20,21 @@ forbidden_modules =
     transformers
     llama_cpp
 allow_indirect_imports = False
+
+# L'optimiseur est dans le chemin de décision (il propose, le PDP tranche) : même interdiction.
+[importlinter:contract:optimizer-sans-llm]
+name = L'optimiseur n'importe aucun LLM
+type = forbidden
+source_modules =
+    sga.optimizer
+forbidden_modules =
+    sga.llm
+    ollama
+    openai
+    anthropic
+    langchain
+    langchain_core
+    litellm
+    transformers
+    llama_cpp
+allow_indirect_imports = False
