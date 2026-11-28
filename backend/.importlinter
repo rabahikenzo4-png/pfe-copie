@@ -21,6 +21,25 @@ forbidden_modules =
     llama_cpp
 allow_indirect_imports = False
 
+# Le garde SQL et l'exécuteur appliquent la décision : aucun LLM ne doit pouvoir les influencer.
+[importlinter:contract:tools-securite-sans-llm]
+name = sql_guard et executor n'importent aucun LLM
+type = forbidden
+source_modules =
+    sga.tools.sql_guard
+    sga.tools.executor
+forbidden_modules =
+    sga.llm
+    ollama
+    openai
+    anthropic
+    langchain
+    langchain_core
+    litellm
+    transformers
+    llama_cpp
+allow_indirect_imports = False
+
 # L'optimiseur est dans le chemin de décision (il propose, le PDP tranche) : même interdiction.
 [importlinter:contract:optimizer-sans-llm]
 name = L'optimiseur n'importe aucun LLM

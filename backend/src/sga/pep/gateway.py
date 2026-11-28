@@ -74,3 +74,10 @@ class GovernanceGateway:
             except Exception:  # best-effort : l'historique se reconstruit depuis l'audit
                 logger.exception("historique Neo4j non enregistré (seq=%s)", appended.seq)
         return GovernedDecision(decision, appended.seq, appended.hash)
+
+    def record_event(self, identity, event_type: str, payload: Mapping[str, Any]) -> int:
+        """Entrée d'audit hors décision PDP (refus avant décision, blocage sql_guard, exécution).
+
+        L'écriture est obligatoire : en cas d'échec l'exception se propage (fail-closed).
+        """
+        return self._audit.append(identity.sub, identity.role.value, event_type, payload).seq

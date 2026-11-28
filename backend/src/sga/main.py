@@ -1,13 +1,20 @@
-"""Application FastAPI (Phase 2 : santé et identité vérifiée)."""
+"""Application FastAPI : santé, identité vérifiée et Copilot (`POST /ask`)."""
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI
+from pydantic import BaseModel, Field
 
 from sga.iam.models import Identity
 from sga.pep.entry import current_identity
+from sga.pep.pipeline import MAX_QUESTION, CopilotPipeline
+from sga.pep.wiring import get_pipeline
 
 app = FastAPI(title="Copilot Business SGA")
+
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=MAX_QUESTION)
 
 
 @app.get("/health")
@@ -25,3 +32,13 @@ def me(identity: Annotated[Identity, Depends(current_identity)]) -> dict[str, st
         "mls": identity.mls.value,
         "valid_until": identity.valid_until.isoformat() if identity.valid_until else None,
     }
+
+
+@app.post("/ask")
+def ask(
+    body: AskRequest,
+    identity: Annotated[Identity, Depends(current_identity)],
+    pipeline: Annotated[CopilotPipeline, Depends(get_pipeline)],
+) -> dict[str, Any]:
+    """Seul point d'entrée du Copilot : l'identité vient du jeton, jamais du corps de requête."""
+    return pipeline.ask(identity, body.question).to_dict()

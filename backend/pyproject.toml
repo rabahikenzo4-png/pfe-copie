@@ -5,11 +5,13 @@ description = "Copilot Business sécurisé (Zero-Trust) - PFE Société Généra
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.165.0",
+    "httpx>=0.29.0",
     "neo4j>=6.4.1",
     "numpy>=2.4.6",
     "psycopg[binary]>=3.3.9",
     "pyjwt[crypto]>=2.15.1",
     "pymoo>=0.6.2",
+    "sqlglot>=30.35.0",
     "uvicorn>=0.55.0",
     "z3-solver>=5.4.1.0",
 ]
@@ -20,7 +22,6 @@ dev = [
     "pytest-cov>=5",
     "ruff>=0.6",
     "import-linter>=2.0",
-    "httpx>=0.29.0",
 ]
 
 [build-system]
@@ -32,8 +33,12 @@ packages = ["src/sga"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers --cov=sga.pdp --cov-branch --cov-report=term-missing:skip-covered --cov-fail-under=100"
-markers = ["integration: nécessite PostgreSQL (variable SGA_TEST_DSN, sinon ignoré)"]
+addopts = """-ra --strict-markers --cov=sga.pdp --cov=sga.tools.sql_guard --cov-branch \
+--cov-report=term-missing:skip-covered --cov-fail-under=100"""
+markers = [
+    "integration: nécessite PostgreSQL (variable SGA_TEST_DSN, sinon ignoré)",
+    "eval: benchmark Phase 6, nécessite Ollama (SGA_EVAL=1, sinon ignoré)",
+]
 
 [tool.ruff]
 line-length = 100
@@ -42,6 +47,12 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Textes et jeux de données (prompts, questions, attaques) : lignes longues volontaires.
+"src/sga/llm/sqlgen.py" = ["E501"]
+"tests/eval/attacks.py" = ["E501"]
+"tests/eval/questions_sql.py" = ["E501"]
 
 [tool.coverage.run]
 branch = true

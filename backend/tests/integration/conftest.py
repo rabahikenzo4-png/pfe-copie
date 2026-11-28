@@ -52,17 +52,24 @@ def _drop_db(admin_dsn: str, name: str) -> None:
 
 
 @pytest.fixture(scope="session")
-def pg(pg_admin_dsn):
-    """Base jetable partagée, avec 300 clients synthétiques."""
+def pg_data_dsn(pg_admin_dsn):
+    """DSN d'une base jetable partagée, avec 300 clients synthétiques."""
+    name, dsn = _create_db(pg_admin_dsn, load_data=True)
+    try:
+        yield dsn
+    finally:
+        _drop_db(pg_admin_dsn, name)
+
+
+@pytest.fixture(scope="session")
+def pg(pg_data_dsn):
     import psycopg
 
-    name, dsn = _create_db(pg_admin_dsn, load_data=True)
-    conn = psycopg.connect(dsn)
+    conn = psycopg.connect(pg_data_dsn)
     try:
         yield conn
     finally:
         conn.close()
-        _drop_db(pg_admin_dsn, name)
 
 
 @pytest.fixture

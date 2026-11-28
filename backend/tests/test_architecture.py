@@ -30,9 +30,17 @@ def _is_forbidden(module: str) -> bool:
     return any(module == f or module.startswith(f + ".") for f in FORBIDDEN)
 
 
-@pytest.mark.parametrize("package_dir", [PDP_DIR, OPTIMIZER_DIR], ids=["pdp", "optimizer"])
+TOOLS_FILES = [
+    BACKEND / "src" / "sga" / "tools" / "sql_guard.py",
+    BACKEND / "src" / "sga" / "tools" / "executor.py",
+]
+
+
+@pytest.mark.parametrize(
+    "package_dir", [PDP_DIR, OPTIMIZER_DIR, *TOOLS_FILES], ids=["pdp", "optimizer", "guard", "exec"]
+)
 def test_decision_sans_import_llm_ast(package_dir):
-    files = list(package_dir.rglob("*.py"))
+    files = list(package_dir.rglob("*.py")) if package_dir.is_dir() else [package_dir]
     assert files
     violations = [f"{p.name}: {m}" for p in files for m in _imports(p) if _is_forbidden(m)]
     assert violations == []

@@ -113,6 +113,16 @@ services:
       # iss attendu = URL publique ; clés récupérées par le réseau Docker.
       SGA_OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8080}/realms/sga
       SGA_OIDC_JWKS_URL: http://keycloak:8080/realms/sga/protocol/openid-connect/certs
+      # Ollama tourne sur l'hôte (GPU) ; PostgreSQL et Neo4j via le réseau Docker.
+      OLLAMA_HOST: ${OLLAMA_HOST_FOR_DOCKER:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-coder:1.5b}
+      SGA_APP_READER_DSN: postgresql://sga_app_reader:${SGA_APP_READER_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-sga}
+      SGA_AUDIT_WRITER_DSN: postgresql://sga_audit_writer:${SGA_AUDIT_WRITER_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-sga}
+      SGA_NEO4J_URI: bolt://neo4j:7687
+      SGA_NEO4J_PASSWORD: ${SGA_NEO4J_PASSWORD:-change-me-too}
+      SGA_HASH_SALT: ${SGA_HASH_SALT:-dev-salt}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     command: ["uvicorn", "sga.main:app", "--host", "0.0.0.0", "--port", "8000"]
     ports:
       - "8000:8000"
