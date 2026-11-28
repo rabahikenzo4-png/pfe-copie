@@ -116,6 +116,9 @@ def optimize(
             request.aggregated,
             request.cohort_size,
             request.now,
+            # Sonde optimiste, comme la cohorte : l'inférence dépend du résultat réel (groupes
+            # exacts), inconnu ici. La décision finale (avec le vrai verdict) est celle du PDP.
+            inference_ok=True,
         ),
         policy,
         catalog,
@@ -150,7 +153,8 @@ def optimize(
     if best.columns:  # garde-fou : jamais de colonne refusée par le PDP
         check = decide_python(
             DecisionRequest(
-                request.identity, best.columns, request.aggregated, request.cohort_size, request.now
+                request.identity, best.columns, request.aggregated, request.cohort_size,
+                request.now, inference_ok=True,  # même sonde optimiste que ci-dessus
             ),
             policy,
             catalog,

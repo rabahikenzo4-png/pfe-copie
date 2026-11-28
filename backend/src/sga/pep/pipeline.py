@@ -44,6 +44,7 @@ REASONS_FR = {
     "sod": "séparation des tâches : accès interdit à votre profil",
     "ucon": "votre accès a expiré",
     "k_anonymity": "effectif insuffisant : moins de 15 clients",
+    "inference": "requête bloquée : elle permettrait de déduire un groupe de moins de 15 clients",
     "unknown_column": "colonne inconnue",
 }
 
@@ -125,6 +126,16 @@ class CopilotPipeline:
         )
         timings["total"] = time.perf_counter() - start
         return Answer("refused", code, message, audit_seq=seq, timings=timings, **extra)
+
+    def _inference_ok(self, identity: Identity, guarded, now: datetime) -> bool:
+        """Point d'insertion du détecteur d'attaques par différence (ADR 0010).
+
+        Doit retourner un booléen explicite ; `False` (inférence détectée ou détecteur
+        indisponible) bloque la requête côté PDP. PROVISOIRE : le détecteur
+        (`sga.tools.inference`) n'est pas encore écrit, donc aucune requête n'est bloquée
+        pour l'instant.
+        """
+        return True
 
     # -- pipeline --------------------------------------------------------------------------
     def ask(self, identity: Identity, question: str) -> Answer:
@@ -217,7 +228,10 @@ class CopilotPipeline:
                 "La requête n'a pas pu être exécutée.", timings, start,
             )  # fmt: skip
         governed = self.gateway.evaluate(
-            DecisionRequest(identity, guarded.columns, guarded.aggregated, cohort, now)
+            DecisionRequest(
+                identity, guarded.columns, guarded.aggregated, cohort, now,
+                inference_ok=self._inference_ok(identity, guarded, now),
+            )  # fmt: skip
         )
         decision = governed.decision
         if decision.verdict is Verdict.DENIED:
@@ -270,7 +284,8 @@ class CopilotPipeline:
     def _refuse_needs(self, identity, question, intent, opt, now, timings, start) -> Answer:
         probe = decide_fast(
             DecisionRequest(
-                identity, intent.columns, intent.aggregated, self.policy.k, now
+                identity, intent.columns, intent.aggregated, self.policy.k, now,
+                inference_ok=True,  # sonde provisoire, comme la cohorte (refus pour besoins)
             ),
             self.policy, self.catalog,
         )  # décision PDP sur les colonnes demandées (cohorte provisoire = k)

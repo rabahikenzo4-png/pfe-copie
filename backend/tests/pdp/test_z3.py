@@ -29,16 +29,20 @@ SUBSETS = [
 
 def test_equivalence_exhaustive_toutes_colonnes():
     """Contextes exhaustifs : 5 rôles x agrégé x cohorte x expiration x direction (180)."""
-    grid = itertools.product(ROLES, [True, False], [None, 14, 15], EXPIRY, [None, "Autre"])
+    grid = itertools.product(
+        ROLES, [True, False], [None, 14, 15], EXPIRY, [None, "Autre"], [True, False]
+    )
     count = 0
-    for role, aggregated, cohort, valid_until, direction in grid:
+    for role, aggregated, cohort, valid_until, direction, inference in grid:
         r = req(
             role, ALL_COLUMNS, aggregated=aggregated, cohort=cohort,
-            valid_until=valid_until, direction=direction,
+            valid_until=valid_until, direction=direction, inference_ok=inference,
         )  # fmt: skip
-        assert decide(r) == decide_fast(r), (role, aggregated, cohort, valid_until, direction)
+        assert decide(r) == decide_fast(r), (
+            role, aggregated, cohort, valid_until, direction, inference,
+        )  # fmt: skip
         count += 1
-    assert count == 180
+    assert count == 360
 
 
 def test_equivalence_verdicts_sur_sous_ensembles():
@@ -71,7 +75,8 @@ def test_invariants_de_securite_prouves():
     proofs = verify_invariants()
     assert proofs, "aucune propriété vérifiée"
     assert all(proofs.values()), {k: v for k, v in proofs.items() if not v}
-    assert len(proofs) == 8
+    assert len(proofs) == 9
+    assert proofs["inference_bloque_tout"]
 
 
 def test_verification_detecte_une_politique_defaillante():
@@ -96,6 +101,16 @@ def test_verification_detecte_une_politique_defaillante():
     assert not proofs["radical_jamais_en_clair"]
     assert not proofs["technique_et_audit_jamais_acces"]
     assert proofs["expiration_bloque_tout"] and proofs["k_anonymat_bloque_tout"]
+
+
+def test_inference_detectee_bloque_tout_dans_les_deux_moteurs():
+    """Une inférence détectée refuse toute colonne, quel que soit le rôle (ADR 0010)."""
+    for role, engine in itertools.product(ROLES, (decide, decide_fast)):
+        d = engine(req(role, ["age", "wilaya"], inference_ok=False))
+        assert d.verdict is Verdict.DENIED and "inference" in d.violations, role
+        assert all(c.access is Access.DENIED for c in d.columns), role
+    ok = decide(req(Role.ANALYSTE_MARKETING, ["age"], inference_ok=True))
+    assert ok.verdict is Verdict.GRANTED and "inference" not in ok.violations
 
 
 def test_decision_z3_rapide_pour_une_requete_utilisateur():

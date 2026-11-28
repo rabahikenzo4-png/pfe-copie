@@ -127,7 +127,9 @@ def test_sonde_pdp_equivalente_a_decide_fast_sur_sous_ensembles_aleatoires():
             identity = ident(role, valid_until=NOW - timedelta(days=1) if expired else None)
 
             def denied(columns, identity=identity, aggregated=aggregated, cohort=cohort):
-                d = decide_fast(DecisionRequest(identity, tuple(columns), aggregated, cohort, NOW))
+                d = decide_fast(
+                    DecisionRequest(identity, tuple(columns), aggregated, cohort, NOW, True)
+                )
                 return {c.column for c in d.columns if c.access is Access.DENIED}
 
             everything = denied(names)

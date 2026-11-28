@@ -45,6 +45,7 @@ def build_payload(request: DecisionRequest, decision: Decision) -> dict[str, Any
             "columns": list(request.columns),
             "aggregated": request.aggregated,
             "cohort_size": request.cohort_size,
+            "inference_ok": request.inference_ok,
             "at": request.now.isoformat(),
         },
         "decision": decision.to_dict(),

@@ -52,6 +52,7 @@ class _Encoder:
         self.now = z3.Int("now", self.ctx)
         self.has_valid_until = z3.Bool("has_valid_until", self.ctx)
         self.valid_until = z3.Int("valid_until", self.ctx)
+        self.inference = z3.Bool("inference_ok", self.ctx)
         self.direction_ok = {c: z3.Bool(f"direction_ok_{c.name}", self.ctx) for c in Compartment}
 
     # --- aides ---
@@ -78,6 +79,7 @@ class _Encoder:
             self.aggregated == self._bool(request.aggregated),
             self.cohort_known == self._bool(request.cohort_size is not None),
             self.cohort == self._int(request.cohort_size or 0),
+            self.inference == self._bool(request.inference_ok),
             self.now == self._int(_micros(request.now)),
             self.has_valid_until == self._bool(valid_until is not None),
             self.valid_until == self._int(0 if valid_until is None else _micros(valid_until)),
@@ -95,6 +97,9 @@ class _Encoder:
 
     def k_ok(self) -> z3.BoolRef:
         return z3.And(self.cohort_known, self.cohort >= self._int(self.policy.k))
+
+    def inference_ok(self) -> z3.BoolRef:
+        return self.inference
 
     def column(self, name: str) -> ColumnExprs:
         policy, meta = self.policy, self.catalog[name]
@@ -122,7 +127,9 @@ class _Encoder:
         )
 
     def allowed(self, name: str) -> z3.BoolRef:
-        return z3.And(self.column(name).allowed(), self.ucon_ok(), self.k_ok())
+        return z3.And(
+            self.column(name).allowed(), self.ucon_ok(), self.k_ok(), self.inference_ok()
+        )
 
 
 def decide_z3(
@@ -145,6 +152,7 @@ def decide_z3(
 
     ucon = bool_var("ucon", enc.ucon_ok())
     k = bool_var("k_anonymity", enc.k_ok())
+    inference = bool_var("inference", enc.inference_ok())
     columns = []
     for i, name in enumerate(request.columns):
         e = enc.column(name)
@@ -178,7 +186,7 @@ def decide_z3(
         )
         for mode, rbac, agg, mls, abac, sod in columns
     ]
-    return assemble(request, facts, truth(ucon), truth(k), policy.version)
+    return assemble(request, facts, truth(ucon), truth(k), truth(inference), policy.version)
 
 
 def verify_invariants(
@@ -212,6 +220,9 @@ def verify_invariants(
         ),
         "expiration_bloque_tout": proven(lambda e: z3.And(z3.Not(e.ucon_ok()), any_allowed(e))),
         "k_anonymat_bloque_tout": proven(lambda e: z3.And(z3.Not(e.k_ok()), any_allowed(e))),
+        "inference_bloque_tout": proven(
+            lambda e: z3.And(z3.Not(e.inference_ok()), any_allowed(e))
+        ),
         "agregat_seul_jamais_hors_agregat": proven(
             lambda e: z3.Or(
                 *[

@@ -145,9 +145,9 @@ def test_colonne_inconnue(engine):
 def test_requete_exige_des_dates_avec_fuseau():
     naive = NOW.replace(tzinfo=None)
     with pytest.raises(ValueError, match="now"):
-        DecisionRequest(ident(AM), ("age",), True, 100, naive)
+        DecisionRequest(ident(AM), ("age",), True, 100, naive, True)
     with pytest.raises(ValueError, match="valid_until"):
-        DecisionRequest(ident(AM, valid_until=naive), ("age",), True, 100, NOW)
+        DecisionRequest(ident(AM, valid_until=naive), ("age",), True, 100, NOW, True)
 
 
 def test_politique_exige_une_habilitation_par_role():

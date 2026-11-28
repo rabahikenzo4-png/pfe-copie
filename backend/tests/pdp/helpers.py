@@ -23,11 +23,16 @@ def ident(role: Role, valid_until=None, direction=None) -> Identity:
     )
 
 
-def req(role, columns, aggregated=True, cohort=100, valid_until=None, direction=None, now=NOW):
+def req(
+    role, columns, aggregated=True, cohort=100, valid_until=None, direction=None, now=NOW,
+    inference_ok=True,
+):  # fmt: skip
+    # `inference_ok` n'a de défaut que dans ce helper de test : le modèle l'exige (ADR 0010).
     return DecisionRequest(
         identity=ident(role, valid_until, direction),
         columns=tuple(columns),
         aggregated=aggregated,
         cohort_size=cohort,
         now=now,
+        inference_ok=inference_ok,
     )

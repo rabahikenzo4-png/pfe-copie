@@ -51,6 +51,11 @@ def k_ok(request: DecisionRequest, policy: Policy) -> bool:
     return request.cohort_size is not None and request.cohort_size >= policy.k
 
 
+def inference_ok(request: DecisionRequest) -> bool:
+    """Anti-inférence : le détecteur (hors PDP) doit avoir explicitement libéré la requête."""
+    return request.inference_ok
+
+
 def precheck(
     request: DecisionRequest, catalog: Mapping[str, ColumnMeta], version: str
 ) -> Decision | None:
@@ -72,11 +77,14 @@ def assemble(
     facts: Sequence[ColumnFacts],
     ucon: bool,
     k: bool,
+    inference: bool,
     version: str,
 ) -> Decision:
     """Agrège les résultats de règles en décision (commun aux moteurs Python et Z3)."""
     global_violations = tuple(
-        rule for rule, ok in (("ucon", ucon), ("k_anonymity", k)) if not ok
+        rule
+        for rule, ok in (("ucon", ucon), ("k_anonymity", k), ("inference", inference))
+        if not ok
     )
     decisions = []
     for name, f in zip(request.columns, facts, strict=True):
@@ -101,4 +109,7 @@ def decide_python(
     if early is not None:
         return early
     facts = [column_facts(policy, request, catalog[c], c) for c in request.columns]
-    return assemble(request, facts, ucon_ok(request), k_ok(request, policy), policy.version)
+    return assemble(
+        request, facts, ucon_ok(request), k_ok(request, policy), inference_ok(request),
+        policy.version,
+    )

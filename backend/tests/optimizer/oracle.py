@@ -27,7 +27,8 @@ def permitted(question):
     candidates = sorted({c for n in question.needs for c in n.alternatives}, key=ORDER.get)
     decision = decide_fast(
         DecisionRequest(
-            ident(question.role), tuple(candidates), question.aggregated, question.cohort, NOW
+            ident(question.role), tuple(candidates), question.aggregated, question.cohort, NOW,
+            inference_ok=True,
         )
     )
     return [c.column for c in decision.columns if c.access is not Access.DENIED]

@@ -43,15 +43,24 @@ class ColumnMeta:
 
 @dataclass(frozen=True)
 class DecisionRequest:
-    """`cohort_size` : taille de la plus petite cohorte/groupe de clients du résultat."""
+    """`cohort_size` : taille de la plus petite cohorte/groupe de clients du résultat.
+
+    `inference_ok` : verdict du détecteur d'attaques par différence (calculé hors PDP, ADR 0010).
+    Paramètre **obligatoire, sans valeur par défaut** : l'oublier doit casser l'appel, jamais
+    ouvrir silencieusement l'accès (fail-closed). `False` = inférence détectée ou détecteur
+    indisponible.
+    """
 
     identity: Identity
     columns: tuple[str, ...]
     aggregated: bool
     cohort_size: int | None
     now: datetime
+    inference_ok: bool
 
     def __post_init__(self) -> None:
+        if not isinstance(self.inference_ok, bool):
+            raise TypeError("inference_ok doit être un booléen explicite (True ou False)")
         if self.now.tzinfo is None:
             raise ValueError("now doit être un datetime avec fuseau horaire")
         valid_until = self.identity.valid_until
