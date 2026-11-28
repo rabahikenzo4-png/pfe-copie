@@ -54,3 +54,4 @@ class Identity:
     direction: str
     mls: Mls
     valid_until: datetime | None = None
+    issued_at: datetime | None = None  # claim `iat` : sert à la révocation immédiate (Phase 8)

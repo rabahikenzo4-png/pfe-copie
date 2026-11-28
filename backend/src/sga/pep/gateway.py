@@ -76,6 +76,12 @@ class GovernanceGateway:
                 logger.exception("historique Neo4j non enregistré (seq=%s)", appended.seq)
         return GovernedDecision(decision, appended.seq, appended.hash)
 
+    def record_actor_event(
+        self, sub: str, role_label: str, event_type: str, payload: Mapping[str, Any]
+    ) -> int:
+        """Entrée d'audit d'un acteur hors des 5 profils (ex. compte de service RH)."""
+        return self._audit.append(sub, role_label, event_type, payload).seq
+
     def record_event(self, identity, event_type: str, payload: Mapping[str, Any]) -> int:
         """Entrée d'audit hors décision PDP (refus avant décision, blocage sql_guard, exécution).
 

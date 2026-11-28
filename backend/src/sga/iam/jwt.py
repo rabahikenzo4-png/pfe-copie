@@ -70,12 +70,28 @@ def _parse_valid_until(raw: Any) -> datetime | None:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
+def _issued_at(raw: Any) -> datetime | None:
+    if isinstance(raw, bool) or not isinstance(raw, int | float):
+        return None
+    return datetime.fromtimestamp(raw, UTC)
+
+
 class JwtVerifier:
     def __init__(self, settings: OidcSettings, key_provider: KeyProvider | None = None) -> None:
         self.settings = settings
         self._key_provider = key_provider or jwks_key_provider(settings.jwks_url)
 
     def verify(self, token: str) -> Identity:
+        return self._identity(self.verify_claims(token))
+
+    def verify_service(self, token: str, client_id: str) -> dict[str, Any]:
+        """Jeton d'un compte de service (client credentials) : signature, `iss`, `aud` et `azp`."""
+        claims = self.verify_claims(token)
+        if claims.get("azp") != client_id:
+            raise AuthError("wrong_client")
+        return claims
+
+    def verify_claims(self, token: str) -> dict[str, Any]:
         try:
             header = pyjwt.get_unverified_header(token)
         except pyjwt.PyJWTError as exc:
@@ -97,7 +113,7 @@ class JwtVerifier:
             raise AuthError("token_expired") from exc
         except pyjwt.PyJWTError as exc:
             raise AuthError("invalid_token") from exc
-        return self._identity(claims)
+        return claims
 
     @staticmethod
     def _identity(claims: dict[str, Any]) -> Identity:
@@ -116,4 +132,5 @@ class JwtVerifier:
             direction=direction,
             mls=mls,
             valid_until=_parse_valid_until(claims.get("valid_until")),
+            issued_at=_issued_at(claims.get("iat")),
         )

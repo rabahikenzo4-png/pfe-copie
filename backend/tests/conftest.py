@@ -54,3 +54,20 @@ def make_claims(role="Analyste_Marketing", **over) -> dict:
 
 def make_token(key, claims=None, algorithm="RS256", **headers) -> str:
     return pyjwt.encode(claims or make_claims(), key, algorithm=algorithm, headers=headers or None)
+
+
+class NullRevocations:
+    """Registre de révocation neutre (tests qui ne portent pas sur la révocation, Phase 8)."""
+
+    def revoked_before(self, sub):
+        return None
+
+
+@pytest.fixture(autouse=True)
+def _registre_de_revocation_neutre():
+    from sga.main import app
+    from sga.pep.entry import get_revocations
+
+    app.dependency_overrides[get_revocations] = lambda: NullRevocations()
+    yield
+    app.dependency_overrides.pop(get_revocations, None)

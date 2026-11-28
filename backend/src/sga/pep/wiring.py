@@ -10,7 +10,14 @@ from neo4j import Driver
 from sga.audit.store import PgAuditStore
 from sga.graph.client import get_driver
 from sga.graph.history import GraphHistory
+from sga.graph.identity_store import GraphIdentityStore
 from sga.graph.inference_store import GraphReleaseHistory
+from sga.iam.hr_rules import KNOWN_DIRECTIONS
+from sga.iam.hr_service import HrService
+from sga.iam.keycloak_admin import KeycloakAdmin
+from sga.iam.midpoint import MidpointClient
+from sga.iam.models import Role
+from sga.iam.provisioning import Provisioner
 from sga.llm.client import OllamaClient
 from sga.llm.embed import OllamaEmbedder
 from sga.pdp import DEFAULT_POLICY
@@ -50,3 +57,32 @@ def get_pipeline() -> CopilotPipeline:
         OllamaClient(), executor, gateway, build_inference_detector(driver),
         hash_salt=os.environ.get("SGA_HASH_SALT", "dev-salt"), rag=build_rag_service(),
     )  # fmt: skip
+
+
+HR_ACTOR = ("sga-hr", "HR_Service")  # acteur d'audit des instructions RH (hors des 5 profils)
+
+
+def build_provisioner(driver: Driver) -> Provisioner:
+    midpoint = MidpointClient(
+        os.environ.get("SGA_MIDPOINT_URL", "http://localhost:8090/midpoint"),
+        os.environ.get("SGA_MIDPOINT_USER", "administrator"),
+        os.environ.get("SGA_MIDPOINT_PASSWORD", "Change-me-1"),
+    )
+    midpoint.ensure_catalog([r.value for r in Role], sorted(KNOWN_DIRECTIONS))
+    keycloak = KeycloakAdmin(
+        os.environ.get("SGA_KEYCLOAK_URL", "http://localhost:8080"),
+        os.environ.get("SGA_PROVISIONING_SECRET", "change-me-prov"),
+    )
+    return Provisioner(midpoint, keycloak, GraphIdentityStore(driver))
+
+
+@lru_cache
+def get_hr_service() -> HrService:
+    driver = get_driver()
+    audit = PgAuditStore(os.environ.get("SGA_AUDIT_WRITER_DSN", DEFAULT_AUDIT_WRITER_DSN))
+    gateway = GovernanceGateway(audit)
+
+    def record(kind, payload):
+        return gateway.record_actor_event(*HR_ACTOR, kind, payload)
+
+    return HrService(OllamaClient(), build_provisioner(driver), record)
