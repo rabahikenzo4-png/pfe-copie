@@ -1,7 +1,7 @@
 # ADR 0010 — RAG sécurisé, graphiques et anti-inférence (Phase 7)
 
-**Statut :** en cours (Phase 7). Cette version consigne la décision déjà appliquée dans le code
-(`inference_ok`) ; le reste du plan validé (RAG, graphiques, détecteur) sera complété au fil de la phase.
+**Statut :** en cours (Phase 7). Cette version consigne les décisions déjà appliquées dans le code
+(`inference_ok`, détecteur d'inférence) ; le RAG et les graphiques seront ajoutés au fil de la phase.
 
 ## Décision 1 — `inference_ok` : obligatoire, jamais de valeur par défaut
 
@@ -19,24 +19,63 @@ Le PDP reçoit le verdict du détecteur d'attaques par différence sous forme d'
   `inference_bloque_tout` (9 invariants).
 - **Audit** : `inference_ok` figure dans le champ `request` de chaque entrée `pdp_decision`.
 - **Appelants** (tous explicites) :
-  - le pipeline (`sga.pep.pipeline`) obtient la valeur de `_inference_ok(...)`, point d'insertion du
-    détecteur ; la sonde de refus pour besoins non satisfaits utilise `True` (provisoire, comme la cohorte) ;
+  - le pipeline (`sga.pep.pipeline`) obtient la valeur du verdict du détecteur (`InferenceDetector.check`, voir Décision 2) ;
+    la sonde de refus pour besoins non satisfaits utilise `True` (provisoire, comme la cohorte) ;
   - l'optimiseur utilise `True` : sonde optimiste, l'inférence dépendant du résultat réel (groupes exacts)
     que seul le serveur connaît ; la décision finale reste celle du PDP via la passerelle.
 - **Garanties testées** (`tests/test_inference_explicit.py`) : omission → `TypeError` ; valeur non
   booléenne → `TypeError` ; un test AST impose que chaque `DecisionRequest(...)` de `src/` passe
-  `inference_ok` ; le pipeline transmet toujours un booléen explicite au PDP et applique un verdict `False`
-  (refus `pdp_denied`, aucune exécution). Le helper de test `req(...)` garde `inference_ok=True` par
+  `inference_ok` ; le pipeline transmet toujours un booléen explicite au PDP et applique un verdict `False` (code `inference_bloquee`)
+  (aucune exécution). Le helper de test `req(...)` garde `inference_ok=True` par
   commodité : ce défaut n'existe que dans les tests.
 
-### Limite actuelle
-`CopilotPipeline._inference_ok` renvoie `True` tant que le détecteur (`sga.tools.inference`) n'est pas
-écrit : **aucune attaque par différence n'est encore bloquée en production**. À remplacer avant la
-validation de la Phase 7 ; le détecteur devra être fail-closed (Neo4j ou base d'inférence indisponible →
-`False`, code de refus `inference_indisponible`).
+
+## Décision 2 — Détecteur d'attaques par différence (`sga.tools.inference`)
+
+- **Règle** : une requête est bloquée si l'un de ses groupes A et un groupe B d'une requête déjà
+  **libérée** du même utilisateur vérifient `0 < |A Δ B| < k` (k = 15). Groupes identiques ou
+  disjoints : autorisés. Exemple testé : « Premium » (20) puis « Premium avec carte » (11) → la
+  soustraction révélerait 9 clients. Seules les requêtes libérées entrent dans l'historique ; une
+  requête refusée n'y entre jamais (`release` lève sur un verdict non `ok`).
+- **Représentation** : un groupe est un ensemble exact de clients, en **bitset** (entier Python, bit i =
+  client de rang `client_index.idx`). Prune exacte par taille (`|A Δ B| ≥ ||A| − |B||`).
+- **Génération des groupes** : `GuardedSql.groups_sql`, produit par `sql_guard` (jamais par le LLM) à
+  partir du même WHERE / GROUP BY / HAVING que la requête validée, sur la vue jointe 1-1 à
+  `client_index`. Requête non agrégée : un seul groupe (clients filtrés). ORDER BY et LIMIT sont
+  ignorés (sur-ensemble prudent : au pire un faux blocage, jamais un faux passage).
+- **PostgreSQL** : `07_rag_inference.sql` (idempotent) crée `client_index(radical, idx)`, la fonction
+  `refresh_client_index()` (SECURITY DEFINER, `EXECUTE` seulement pour `sga_loader`, qui n'a aucun
+  `SELECT`) et le rôle `sga_inference` (vue + `client_index` uniquement, rien sur `dim_clients`,
+  `fact_flux_mensuels` ni `audit_log`). Les rangs déjà attribués ne changent jamais : les bitsets
+  stockés restent valides. Le rôle est créé dès `03_roles.sql` (05 s'exécute avant 07). Le chargeur
+  appelle `refresh_client_index()` après chaque chargement.
+- **Neo4j** : `(:User)-[:ISSUED]->(:Query {audit_seq})-[:RELEASED]->(:Group {ord, bits, size,
+  released_at})`. Rétention 90 jours (purge à chaque écriture). Contrairement à l'historique des
+  décisions, ces nœuds ne sont **pas reconstructibles depuis le journal d'audit seul** (il faudrait
+  rejouer les `sql_executed` sur des données statiques).
+- **Fail-closed** : toute erreur de PostgreSQL ou de Neo4j pendant `check` donne `ok=False`,
+  raison `unavailable`, code de réponse `inference_indisponible`. Si l'enregistrement de l'historique
+  échoue après exécution, **aucune donnée n'est retournée** (code `inference_indisponible`).
+- **Pipeline** : le détecteur est un argument **obligatoire** de `CopilotPipeline` (plus de point
+  d'insertion provisoire ni de `True` implicite). Codes : `inference_bloquee` (différence),
+  `inference_indisponible`. Événement d'audit `inference_block` (raison, `diff`, entrée en conflit,
+  jamais de bitset). Le marqueur `xfail` provisoire est remplacé par
+  `test_le_cablage_de_production_construit_le_vrai_detecteur`.
+
+### Limites
+Comparaison deux à deux seulement (pas de combinaisons de 3 requêtes ou plus) ; un seul utilisateur à
+la fois (pas de collusion) ; fenêtre de 90 jours ; pas de verrou entre `check` et `release` (deux
+requêtes simultanées du même utilisateur peuvent se croiser) ; jeux de données statiques supposés
+(l'index et les bitsets n'ont de sens que pour une population stable).
+
+### Vérification
+Cœur à 100 % de branches (`--cov=sga.tools.inference`) ; tests d'intégration sur PostgreSQL et Neo4j
+réels (`tests/integration/test_inference_pg.py`) : groupes exacts comparés à une requête indépendante,
+droits des rôles, attaque bloquée à la **2e requête** avec `|A Δ B|` égal à la valeur calculée par SQL,
+rétention, pannes de PostgreSQL et de Neo4j.
 
 ## Reste à consigner (plan validé, voir `docs/HANDOFF.md` §2 et §3)
-RAG filtré par MLS à trois niveaux (PDP, row-level security, contrôle Python), détecteur par bitsets
-(`0 < |A Δ B| < k`, requêtes libérées seulement), graphiques déterministes bloqués sous k = 15, schéma
-d'intention étendu (`tool`, `chart`), ainsi que les décisions de Phase 6 non encore écrites
-(relance unique du LLM, précision stricte, substitutions signalées).
+RAG filtré par MLS à trois niveaux (PDP, row-level security, contrôle Python), graphiques
+déterministes bloqués sous k = 15, schéma d'intention étendu (`tool`, `chart`), ainsi que les
+décisions de Phase 6 non encore écrites (relance unique du LLM, précision stricte, substitutions
+signalées).
