@@ -22,6 +22,7 @@ from sga.optimizer import OptimizationRequest, optimize
 from sga.pdp import DEFAULT_CATALOG, DEFAULT_POLICY, DecisionRequest, Verdict, decide_fast
 from sga.pep.gateway import GovernanceGateway
 from sga.tools.executor import ExecutionError, OutputBlocked, SqlExecutor
+from sga.tools.inference import UNAVAILABLE, InferenceDetector
 from sga.tools.needs import Substitution, build_needs, substitutions
 from sga.tools.sql_guard import GuardViolation, guard
 
@@ -107,6 +108,7 @@ class CopilotPipeline:
         llm: LlmClient,
         executor: SqlExecutor,
         gateway: GovernanceGateway,
+        inference: InferenceDetector,
         *,
         policy=DEFAULT_POLICY,
         catalog=DEFAULT_CATALOG,
@@ -114,6 +116,7 @@ class CopilotPipeline:
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self.llm, self.executor, self.gateway = llm, executor, gateway
+        self.inference = inference  # obligatoire : pas de pipeline sans anti-inférence (ADR 0010)
         self.policy, self.catalog, self.hash_salt, self.clock = policy, catalog, hash_salt, clock
 
     # -- aides -----------------------------------------------------------------------------
@@ -126,16 +129,6 @@ class CopilotPipeline:
         )
         timings["total"] = time.perf_counter() - start
         return Answer("refused", code, message, audit_seq=seq, timings=timings, **extra)
-
-    def _inference_ok(self, identity: Identity, guarded, now: datetime) -> bool:
-        """Point d'insertion du détecteur d'attaques par différence (ADR 0010).
-
-        Doit retourner un booléen explicite ; `False` (inférence détectée ou détecteur
-        indisponible) bloque la requête côté PDP. PROVISOIRE : le détecteur
-        (`sga.tools.inference`) n'est pas encore écrit, donc aucune requête n'est bloquée
-        pour l'instant.
-        """
-        return True
 
     # -- pipeline --------------------------------------------------------------------------
     def ask(self, identity: Identity, question: str) -> Answer:
@@ -227,10 +220,13 @@ class CopilotPipeline:
                 identity, question, "execution_error",
                 "La requête n'a pas pu être exécutée.", timings, start,
             )  # fmt: skip
+        # Anti-inférence : le détecteur (hors PDP) ne lève jamais ; `ok` est toujours un booléen
+        # explicite transmis au PDP, qui décide (ADR 0010).
+        inference = self.inference.check(identity, guarded, now)
         governed = self.gateway.evaluate(
             DecisionRequest(
                 identity, guarded.columns, guarded.aggregated, cohort, now,
-                inference_ok=self._inference_ok(identity, guarded, now),
+                inference_ok=inference.ok,
             )  # fmt: skip
         )
         decision = governed.decision
@@ -238,8 +234,23 @@ class CopilotPipeline:
             codes = tuple(dict.fromkeys(decision.violations + tuple(
                 v for c in decision.columns for v in c.violations)))  # fmt: skip
             timings["total"] = time.perf_counter() - start
+            code, message = "pdp_denied", f"Accès refusé par la politique : {_explain(codes)}."
+            if "inference" in decision.violations:
+                conflict = inference.conflict
+                self._event(
+                    identity, "inference_block",
+                    {"question": question[:MAX_QUESTION], "reason": inference.reason,
+                     "pdp_audit_seq": governed.audit_seq,
+                     "diff": conflict.diff if conflict else None,
+                     "with_audit_seq": conflict.with_audit_seq if conflict else None},
+                )  # fmt: skip
+                if inference.reason == UNAVAILABLE:
+                    code = "inference_indisponible"
+                    message += " Le contrôle anti-inférence est indisponible : réessayez plus tard."
+                else:
+                    code = "inference_bloquee"
             return Answer(
-                "refused", "pdp_denied", f"Accès refusé par la politique : {_explain(codes)}.",
+                "refused", code, message,
                 verdict=decision.verdict.name, audit_seq=governed.audit_seq, timings=timings,
                 used_columns=guarded.columns,
             )
@@ -259,6 +270,16 @@ class CopilotPipeline:
                 "La requête n'a pas pu être exécutée.", timings, start,
             )  # fmt: skip
         timings["execution"] = time.perf_counter() - t
+        # Les groupes libérés alimentent l'historique AVANT de rendre les données : si l'écriture
+        # échoue, rien n'est retourné (fail-closed). Une requête refusée n'y entre jamais.
+        try:
+            self.inference.release(identity, governed.audit_seq, inference, now)
+        except Exception:
+            return self._refuse(
+                identity, question, "inference_indisponible",
+                "Le contrôle anti-inférence est indisponible : réessayez plus tard.",
+                timings, start,
+            )  # fmt: skip
         self._event(
             identity, "sql_executed",
             {"sql": guarded.display_sql, "rows": len(result.rows), "cohort": result.cohort,

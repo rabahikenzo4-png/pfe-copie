@@ -5,23 +5,38 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 
+from neo4j import Driver
+
 from sga.audit.store import PgAuditStore
 from sga.graph.client import get_driver
 from sga.graph.history import GraphHistory
+from sga.graph.inference_store import GraphReleaseHistory
 from sga.llm.client import OllamaClient
+from sga.pdp import DEFAULT_POLICY
 from sga.pep.gateway import GovernanceGateway
 from sga.pep.pipeline import CopilotPipeline
 from sga.tools.executor import SqlExecutor
+from sga.tools.inference import InferenceDetector
+from sga.tools.inference_pg import PgGroupSource
 
 DEFAULT_APP_READER_DSN = "postgresql://sga_app_reader:change-me@localhost:5432/sga"
 DEFAULT_AUDIT_WRITER_DSN = "postgresql://sga_audit_writer:change-me@localhost:5432/sga"
+DEFAULT_INFERENCE_DSN = "postgresql://sga_inference:change-me@localhost:5432/sga"
+
+
+def build_inference_detector(driver: Driver) -> InferenceDetector:
+    """Détecteur d'attaques par différence : groupes lus sous `sga_inference`, historique Neo4j."""
+    source = PgGroupSource(os.environ.get("SGA_INFERENCE_DSN", DEFAULT_INFERENCE_DSN))
+    return InferenceDetector(source, GraphReleaseHistory(driver), k=DEFAULT_POLICY.k)
 
 
 @lru_cache
 def get_pipeline() -> CopilotPipeline:
     executor = SqlExecutor(os.environ.get("SGA_APP_READER_DSN", DEFAULT_APP_READER_DSN))
     audit = PgAuditStore(os.environ.get("SGA_AUDIT_WRITER_DSN", DEFAULT_AUDIT_WRITER_DSN))
-    gateway = GovernanceGateway(audit, GraphHistory(get_driver()))
+    driver = get_driver()
+    gateway = GovernanceGateway(audit, GraphHistory(driver))
     return CopilotPipeline(
-        OllamaClient(), executor, gateway, hash_salt=os.environ.get("SGA_HASH_SALT", "dev-salt")
-    )
+        OllamaClient(), executor, gateway, build_inference_detector(driver),
+        hash_salt=os.environ.get("SGA_HASH_SALT", "dev-salt"),
+    )  # fmt: skip

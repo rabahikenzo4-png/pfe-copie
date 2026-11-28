@@ -23,6 +23,7 @@ from sga.tools.sql_guard import GuardedSql
 
 from ..conftest import make_claims, make_token
 from ..pdp.helpers import NOW, ident
+from ..stubs import AlwaysOkDetector
 
 pytestmark = pytest.mark.integration
 
@@ -76,7 +77,8 @@ def env(pg_data_dsn):
     def make(llm, policy=DEFAULT_POLICY, executor=executor):
         gateway = GovernanceGateway(audit, policy=policy)
         pipeline = CopilotPipeline(
-            llm, executor, gateway, policy=policy, hash_salt="test-salt", clock=lambda: NOW
+            llm, executor, gateway, AlwaysOkDetector(), policy=policy, hash_salt="test-salt",
+            clock=lambda: NOW
         )
         return pipeline
 
@@ -302,7 +304,7 @@ def test_executeur_controle_de_sortie_et_privileges(pg_data_dsn):
     ex = SqlExecutor(pg_data_dsn, role="sga_app_reader", timeout_ms=300)
 
     def raw(sql, aggregated=False, cohort="SELECT 1"):
-        return GuardedSql(sql, sql, cohort, (), aggregated)
+        return GuardedSql(sql, sql, cohort, "SELECT 1", (), aggregated)
 
     with pytest.raises(OutputBlocked):  # moins de k lignes
         ex.run(raw(f"SELECT age FROM {V} WHERE age < 19"))

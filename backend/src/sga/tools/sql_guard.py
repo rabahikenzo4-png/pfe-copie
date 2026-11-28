@@ -21,6 +21,7 @@ from sga.synthetic.columns import COLUMN_NAMES
 
 VIEW = "v_clients_39_vars"
 COHORT_ALIAS = "__cohort"
+IDX_ALIAS = "__idx"  # rang dense du client (table client_index), voir `groups_sql`
 MAX_SQL_LENGTH = 4000
 DIALECT = "postgres"
 
@@ -64,6 +65,7 @@ class GuardedSql:
     sql: str  # à exécuter : masquage, HAVING, LIMIT et colonne de cohorte injectés
     display_sql: str  # SQL validé, sans masquage ni sel : montrable à l'utilisateur
     cohort_sql: str  # taille de la plus petite cohorte du résultat (une seule valeur)
+    groups_sql: str  # une ligne par groupe libéré : rangs `client_index` (anti-inférence)
     columns: tuple[str, ...]  # colonnes de la vue référencées, dans l'ordre des 39 variables
     aggregated: bool  # la dernière colonne de `sql` est alors COHORT_ALIAS (à retirer)
 
@@ -252,6 +254,26 @@ def _cohort_sql(masked: exp.Select, aggregated: bool, cap: int) -> str:
     return inner.sql(DIALECT)
 
 
+def _groups_sql(masked: exp.Select, aggregated: bool) -> str:
+    """Ensembles exacts de clients du résultat, pour la détection d'attaques par différence.
+
+    Même WHERE / GROUP BY / HAVING que la requête validée, sur la vue enrichie du rang `__idx`
+    (jointure 1-1 avec `client_index`, sous-requête nommée comme la vue pour que les références
+    qualifiées restent valides). Agrégé : un tableau par groupe ; sinon un seul tableau (tous les
+    clients filtrés). ORDER BY et LIMIT sont ignorés : l'ensemble est un sur-ensemble prudent.
+    """
+    indexed = sqlglot.parse_one(
+        f"SELECT v.*, ci.idx AS {IDX_ALIAS} FROM {VIEW} AS v "
+        "JOIN client_index AS ci ON ci.radical = v.radical",
+        read=DIALECT,
+    )
+    query = exp.select(f"ARRAY_AGG({IDX_ALIAS})").from_(indexed.subquery(VIEW))
+    for key in ("where", "group", "having") if aggregated else ("where",):
+        if masked.args.get(key) is not None:
+            query.set(key, masked.args[key].copy())
+    return query.sql(DIALECT)
+
+
 def guard(
     sql: str,
     allowed: Mapping[str, Access],
@@ -286,6 +308,7 @@ def guard(
         sql=final.sql(DIALECT),
         display_sql=display_sql,
         cohort_sql=cohort_sql,
+        groups_sql=_groups_sql(masked, aggregated),
         columns=tuple(c for c in view_columns if c in referenced),
         aggregated=aggregated,
     )

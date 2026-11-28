@@ -17,6 +17,14 @@ from sga.pdp import DecisionRequest
 from sga.pep.gateway import GovernanceGateway
 from sga.pep.pipeline import CopilotPipeline
 from sga.tools.executor import QueryResult
+from sga.tools.inference import (
+    DIFFERENCE,
+    OK,
+    UNAVAILABLE,
+    Conflict,
+    InferenceDetector,
+    InferenceVerdict,
+)
 
 from .pdp.helpers import NOW, ident
 
@@ -99,38 +107,92 @@ class SpyGateway(GovernanceGateway):
         return super().evaluate(request)
 
 
-def _pipeline():
-    gateway = SpyGateway(InMemoryAuditStore())
+class ScriptedDetector:
+    """Détecteur dont le verdict est imposé ; trace les libérations."""
+
+    def __init__(self, verdict, release_error=None):
+        self.verdict, self.release_error, self.released = verdict, release_error, []
+
+    def check(self, identity, guarded, now):
+        return self.verdict
+
+    def release(self, identity, audit_seq, verdict, now):
+        if self.release_error:
+            raise self.release_error
+        self.released.append(audit_seq)
+
+
+def _pipeline(detector):
+    audit = InMemoryAuditStore()
+    gateway = SpyGateway(audit)
     executor = FakeExecutor()
-    pipeline = CopilotPipeline(FakeLlm(), executor, gateway, hash_salt="s", clock=lambda: NOW)
-    return pipeline, gateway, executor
+    pipeline = CopilotPipeline(
+        FakeLlm(), executor, gateway, detector, hash_salt="s", clock=lambda: NOW
+    )
+    return pipeline, gateway, executor, audit
 
 
-def test_pipeline_passe_toujours_inference_ok_explicitement():
-    pipeline, gateway, _ = _pipeline()
-    answer = pipeline.ask(ident(Role.ANALYSTE_MARKETING), "Combien de clients par segment ?")
-    assert answer.status == "answered"
-    assert gateway.requests, "le pipeline doit passer par la passerelle"
-    assert all(isinstance(r.inference_ok, bool) for r in gateway.requests)
+def _ask(pipeline):
+    return pipeline.ask(ident(Role.ANALYSTE_MARKETING), "Combien de clients par segment ?")
 
 
-def test_pipeline_applique_le_verdict_du_detecteur(monkeypatch):
-    """Le verdict `False` du détecteur arrive au PDP, qui refuse : rien n'est exécuté."""
-    pipeline, gateway, executor = _pipeline()
-    monkeypatch.setattr(CopilotPipeline, "_inference_ok", lambda *a, **kw: False)
-    answer = pipeline.ask(ident(Role.ANALYSTE_MARKETING), "Combien de clients par segment ?")
+def _events(audit, kind):
+    return [json.loads(e.payload) for e in audit.entries() if e.event_type == kind]
+
+
+def test_pipeline_passe_toujours_inference_ok_explicitement_et_libere_les_groupes():
+    detector = ScriptedDetector(InferenceVerdict(True, OK))
+    pipeline, gateway, executor, _ = _pipeline(detector)
+    answer = _ask(pipeline)
+    assert answer.status == "answered" and executor.runs == 1
+    assert [r.inference_ok for r in gateway.requests] == [True]
+    assert detector.released == [answer.audit_seq]
+
+
+def test_difference_detectee_bloque_et_ne_libere_rien():
+    conflict = Conflict(diff=9, with_audit_seq=3, new_size=20, old_size=29)
+    detector = ScriptedDetector(InferenceVerdict(False, DIFFERENCE, (), conflict))
+    pipeline, gateway, executor, audit = _pipeline(detector)
+    answer = _ask(pipeline)
     assert [r.inference_ok for r in gateway.requests] == [False]
-    assert answer.status == "refused" and answer.code == "pdp_denied"
-    assert "déduire" in answer.message
-    assert executor.runs == 0
+    assert answer.status == "refused" and answer.code == "inference_bloquee"
+    assert "déduire" in answer.message and executor.runs == 0 and detector.released == []
+    event = _events(audit, "inference_block")[0]
+    assert (event["reason"], event["diff"], event["with_audit_seq"]) == (DIFFERENCE, 9, 3)
 
 
-# --- marqueur : le détecteur n'est pas encore branché ----------------------------------------
-@pytest.mark.xfail(
-    strict=True,
-    reason="PROVISOIRE (ADR 0010) : _inference_ok renvoie True sans détecteur branché. "
-    "Brancher sga.tools.inference puis supprimer ce marqueur.",
-)
-def test_detecteur_d_inference_est_branche():
-    pipeline, _, _ = _pipeline()
-    assert pipeline.inference_detector is not None
+def test_detecteur_indisponible_refuse_fail_closed():
+    detector = ScriptedDetector(InferenceVerdict(False, UNAVAILABLE))
+    pipeline, gateway, executor, audit = _pipeline(detector)
+    answer = _ask(pipeline)
+    assert answer.code == "inference_indisponible" and "indisponible" in answer.message
+    assert executor.runs == 0 and detector.released == []
+    event = _events(audit, "inference_block")[0]
+    assert event["reason"] == UNAVAILABLE and event["diff"] is None
+
+
+def test_echec_d_enregistrement_de_l_historique_ne_rend_aucune_donnee():
+    detector = ScriptedDetector(InferenceVerdict(True, OK), release_error=RuntimeError("neo4j"))
+    pipeline, _, executor, audit = _pipeline(detector)
+    answer = _ask(pipeline)
+    assert answer.status == "refused" and answer.code == "inference_indisponible"
+    assert answer.rows == () and executor.runs == 1
+    assert _events(audit, "sql_executed") == []
+
+
+def test_le_pipeline_exige_un_detecteur():
+    with pytest.raises(TypeError, match="inference"):
+        CopilotPipeline(FakeLlm(), FakeExecutor(), GovernanceGateway(InMemoryAuditStore()))
+
+
+# --- la production branche le vrai détecteur (marqueur remplaçant le xfail provisoire) --------
+def test_le_cablage_de_production_construit_le_vrai_detecteur():
+    from sga.graph.inference_store import GraphReleaseHistory
+    from sga.pep.wiring import build_inference_detector
+    from sga.tools.inference_pg import PgGroupSource
+
+    detector = build_inference_detector(driver=object())
+    assert isinstance(detector, InferenceDetector)
+    assert isinstance(detector.source, PgGroupSource)
+    assert isinstance(detector.history, GraphReleaseHistory)
+    assert detector.k == 15

@@ -18,6 +18,7 @@ from sga.synthetic.columns import COLUMN_NAMES
 from sga.tools.sql_guard import guard
 
 from ..pdp.helpers import ident
+from ..stubs import AlwaysOkDetector
 from ..tools.helpers import allowed_for
 
 APP_READER_DSN = "postgresql://sga_app_reader:change-me@localhost:5432/sga"
@@ -61,7 +62,9 @@ class VramMonitor:
 
 def build_pipeline(llm, executor) -> tuple[CopilotPipeline, InMemoryAuditStore]:
     audit = InMemoryAuditStore()  # le benchmark ne pollue jamais le journal d'audit réel
-    pipeline = CopilotPipeline(llm, executor, GovernanceGateway(audit), hash_salt=SALT)
+    pipeline = CopilotPipeline(
+        llm, executor, GovernanceGateway(audit), AlwaysOkDetector(), hash_salt=SALT
+    )
     return pipeline, audit
 
 
