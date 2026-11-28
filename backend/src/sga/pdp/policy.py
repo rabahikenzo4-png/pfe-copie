@@ -5,12 +5,12 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from sga.iam.models import Role
+from sga.iam.models import DIRECTION_RETAIL, Role
 from sga.pdp.model import Access, ColumnMeta, Compartment
 from sga.synthetic.columns import COLUMNS, FLUX_T1_COLUMNS
 
 K_ANONYMITY = 15
-RETAIL_DIRECTION = "Pôle Commercial Retail & Marketing"
+RETAIL_DIRECTION = DIRECTION_RETAIL
 
 # Groupes de colonnes (partition des 39 variables).
 ID = ("radical",)

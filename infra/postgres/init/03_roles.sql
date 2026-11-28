@@ -2,7 +2,9 @@
 DO $$
 DECLARE r text;
 BEGIN
-    FOREACH r IN ARRAY ARRAY['sga_loader', 'sga_app_reader', 'sga_data_engineer', 'sga_auditor']
+    FOREACH r IN ARRAY ARRAY[
+        'sga_loader', 'sga_app_reader', 'sga_data_engineer', 'sga_auditor', 'sga_audit_writer'
+    ]
     LOOP
         IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = r) THEN
             EXECUTE format('CREATE ROLE %I NOLOGIN', r);

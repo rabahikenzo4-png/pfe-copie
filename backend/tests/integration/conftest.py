@@ -7,36 +7,74 @@ from pathlib import Path
 import pytest
 
 INIT = Path(__file__).resolve().parents[3] / "infra" / "postgres" / "init"
-SQL_FILES = ["01_schema.sql", "02_view.sql", "03_roles.sql", "04_ref_colonnes.sql"]
+SQL_FILES = [
+    "01_schema.sql", "02_view.sql", "03_roles.sql", "04_ref_colonnes.sql", "06_audit.sql",
+]  # fmt: skip
 N = 300
 
 
 @pytest.fixture(scope="session")
-def pg():
+def pg_admin_dsn():
     dsn = os.environ.get("SGA_TEST_DSN")
     if not dsn:
         pytest.skip("SGA_TEST_DSN non défini (tests d'intégration PostgreSQL ignorés)")
     psycopg = pytest.importorskip("psycopg")
-    from psycopg.conninfo import make_conninfo
-
-    from sga.synthetic.generate import generate, load
-
     try:
-        admin = psycopg.connect(dsn, autocommit=True)
+        psycopg.connect(dsn, connect_timeout=5).close()
     except psycopg.OperationalError as exc:
         pytest.skip(f"PostgreSQL injoignable : {exc}")
+    return dsn
+
+
+def _create_db(admin_dsn: str, load_data: bool):
+    import psycopg
+    from psycopg.conninfo import make_conninfo
 
     name = f"sga_test_{uuid.uuid4().hex[:8]}"
-    admin.execute(f'CREATE DATABASE "{name}"')
-    test_dsn = make_conninfo(dsn, dbname=name)
-    try:
-        with psycopg.connect(test_dsn, autocommit=True) as conn:
-            for f in SQL_FILES:
-                conn.execute((INIT / f).read_text(encoding="utf-8"))
+    with psycopg.connect(admin_dsn, autocommit=True) as admin:
+        admin.execute(f'CREATE DATABASE "{name}"')
+    test_dsn = make_conninfo(admin_dsn, dbname=name)
+    with psycopg.connect(test_dsn, autocommit=True) as conn:
+        for f in SQL_FILES:
+            conn.execute((INIT / f).read_text(encoding="utf-8"))
+    if load_data:
+        from sga.synthetic.generate import generate, load
+
         assert load(generate(N, 42), test_dsn)
-        conn = psycopg.connect(test_dsn)
-        yield conn
-        conn.close()
-    finally:
+    return name, test_dsn
+
+
+def _drop_db(admin_dsn: str, name: str) -> None:
+    import psycopg
+
+    with psycopg.connect(admin_dsn, autocommit=True) as admin:
         admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
-        admin.close()
+
+
+@pytest.fixture(scope="session")
+def pg(pg_admin_dsn):
+    """Base jetable partagée, avec 300 clients synthétiques."""
+    import psycopg
+
+    name, dsn = _create_db(pg_admin_dsn, load_data=True)
+    conn = psycopg.connect(dsn)
+    try:
+        yield conn
+    finally:
+        conn.close()
+        _drop_db(pg_admin_dsn, name)
+
+
+@pytest.fixture
+def make_db(pg_admin_dsn):
+    """Fabrique de bases jetables (schéma seul), supprimées en fin de test."""
+    created = []
+
+    def make(load_data: bool = False) -> str:
+        name, dsn = _create_db(pg_admin_dsn, load_data)
+        created.append(name)
+        return dsn
+
+    yield make
+    for name in created:
+        _drop_db(pg_admin_dsn, name)

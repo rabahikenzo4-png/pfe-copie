@@ -22,18 +22,19 @@ jobs:
     env:
       SGA_TEST_DSN: postgresql://postgres:ci@localhost:5432/postgres
       SGA_TEST_KEYCLOAK_URL: http://localhost:8080
+      SGA_TEST_NEO4J_URI: bolt://localhost:7687
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - name: Keycloak (realm sga)
+      - name: Keycloak (realm sga) et Neo4j
         working-directory: infra
         run: |
-          docker compose --profile light up -d keycloak
+          docker compose --profile light up -d keycloak neo4j
           for i in $(seq 1 60); do
-            curl -sf http://localhost:9000/health/ready && exit 0
+            curl -sf http://localhost:9000/health/ready && curl -sf http://localhost:7474 && exit 0
             sleep 5
           done
-          docker compose logs keycloak
+          docker compose logs keycloak neo4j
           exit 1
       - run: uv sync
       - run: uv run ruff check .
