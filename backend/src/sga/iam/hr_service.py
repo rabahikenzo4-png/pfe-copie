@@ -80,7 +80,7 @@ class HrService:
             return self._reject("extraction_invalide", message, text, start)
         extraction = time.perf_counter() - t
         try:
-            plan = validate(raw, self.clock())
+            plan = validate(raw, self.clock(), text)
         except HrRejected as exc:
             return self._reject(exc.code, f"Instruction refusée : {exc}.", text, start)
 

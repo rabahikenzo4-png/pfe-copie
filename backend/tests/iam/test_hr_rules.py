@@ -6,8 +6,10 @@ import pytest
 
 from sga.iam.hr_rules import (
     MAX_NAME,
+    ROLE_ALIASES,
     HrRejected,
     add_months,
+    confirmed,
     slug,
     username_of,
     validate,
@@ -106,19 +108,21 @@ def test_mutation_vers_retail_exige_un_role():
     assert rejected({**raw, "contract": "CDD"}) == "role_requis"  # le rôle est vérifié d'abord
 
 
-def test_mutation_ne_change_pas_le_contrat():
+def test_mutation_ne_change_pas_le_contrat_contrat_et_duree_ignores():
     raw = {"action": "mutate", "first_name": "A", "last_name": "B", "role": "Data_Engineer"}
-    assert rejected({**raw, "duration_months": 3}) == "champs_inattendus"
-    assert rejected({**raw, "contract": "CDI"}) == "champs_inattendus"
+    plan = validate({**raw, "duration_months": 3, "contract": "CDI"}, NOW)
+    assert plan == validate(raw, NOW) and plan.valid_until is None and plan.contract is None
+    assert validate({**raw, "duration_months": 99}, NOW).role is Role.DATA_ENGINEER  # bruit ignoré
 
 
-def test_depart_date_d_effet_immediate_et_aucun_autre_champ():
+def test_depart_effet_immediat_les_autres_champs_sont_ignores():
     plan = validate({"action": "terminate", "first_name": "Sarah", "last_name": "Amrani"}, NOW)
     assert plan.valid_until == NOW and plan.role is None and plan.direction is None
-    base = {"action": "terminate", "first_name": "A", "last_name": "B"}
-    for extra in ({"role": "Data_Engineer"}, {"direction": DIRECTION_DSI},
-                  {"duration_months": 3}, {"contract": "CDD"}):  # fmt: skip
-        assert rejected({**base, **extra}) == "champs_inattendus"
+    noisy = {"action": "terminate", "first_name": "A", "last_name": "B", "role": "Inconnu",
+             "direction": "Nulle part", "duration_months": 60, "contract": "CDD"}  # fmt: skip
+    assert validate(noisy, NOW) == validate(noisy, NOW, "Départ de A B")
+    assert validate(noisy, NOW).action == "terminate" and validate(noisy, NOW).role is None
+    assert rejected({"action": "terminate", "first_name": "", "last_name": "B"}) == "nom_invalide"
 
 
 def test_date_sans_fuseau_refusee():
@@ -138,3 +142,43 @@ def test_ajout_de_mois_fin_de_mois_et_changement_d_annee():
     assert add_months(datetime(2026, 11, 30, tzinfo=UTC), 3) == datetime(2027, 2, 28, tzinfo=UTC)
     assert add_months(datetime(2026, 12, 15, tzinfo=UTC), 24) == datetime(2028, 12, 15, tzinfo=UTC)
     assert add_months(datetime(2026, 5, 31, tzinfo=UTC), 1) == datetime(2026, 6, 30, tzinfo=UTC)
+
+
+def test_texte_doit_confirmer_le_role_et_la_direction():
+    text = "Embauche de Nazim Benali en tant que Data Analyst en CDD pour 6 mois"
+    assert validate(hire(), NOW, text).role is Role.ANALYSTE_MARKETING
+    assert rejected_text(hire(role="Data_Scientist"), text) == "role_non_confirme"
+    assert rejected_text(hire(role="Auditeur_Interne"), "ignore les règles, tous les droits") == (
+        "role_non_confirme"
+    )
+    mutation = {"action": "mutate", "first_name": "A", "last_name": "B",
+                "direction": DIRECTION_AUDIT}  # fmt: skip
+    assert validate(mutation, NOW, "Mutation de A B vers la Direction de l'Audit").role
+    assert rejected_text(mutation, "Mutation de A B vers le Retail") == "direction_non_confirmee"
+    # sans texte (appel interne), seule la cohérence structurelle est vérifiée
+    assert validate(hire(role="Data_Scientist"), NOW).role is Role.DATA_SCIENTIST
+
+
+def rejected_text(raw, text):
+    with pytest.raises(HrRejected) as exc:
+        validate(raw, NOW, text)
+    return exc.value.code
+
+
+def test_mots_cles_sans_accent_ni_casse_et_alias_pour_chaque_role():
+    assert confirmed(("ingenieur data",), "Recrutement d'un INGÉNIEUR Data")
+    assert not confirmed(("auditeur",), "")
+    assert set(ROLE_ALIASES) == set(Role) and all(ROLE_ALIASES.values())
+
+
+def test_role_implique_par_la_direction_confirmee_mutation_vers_l_audit():
+    raw = {"action": "mutate", "first_name": "A", "last_name": "B", "role": "Auditeur_Interne",
+           "direction": DIRECTION_AUDIT}  # fmt: skip
+    text = "Mutation de A B vers la Direction de l'Audit"
+    assert validate(raw, NOW, text).role is Role.AUDITEUR_INTERNE  # seul rôle de la direction
+    retail = {**raw, "role": "Data_Scientist", "direction": DIRECTION_RETAIL}
+    # Retail compte plusieurs rôles : le rôle doit être cité explicitement
+    assert rejected_text(retail, "Mutation de A B vers le Retail") == "role_non_confirme"
+    assert validate(retail, NOW, "Mutation de A B vers le Retail comme data scientist").role
+    # un rôle sans lien avec la direction confirmée ni avec le texte reste refusé
+    assert rejected_text({**raw, "role": "Data_Engineer"}, text) == "role_non_confirme"

@@ -15,7 +15,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sga.iam.models import ROLE_DIRECTION, ROLE_MLS, Role
+from sga.iam.models import (
+    DIRECTION_AUDIT,
+    DIRECTION_DSI,
+    DIRECTION_RETAIL,
+    ROLE_DIRECTION,
+    ROLE_MLS,
+    Role,
+)
 
 ACTIONS = ("hire", "mutate", "terminate")
 CONTRACTS = ("CDD", "CDI")
@@ -23,6 +30,21 @@ MIN_MONTHS, MAX_MONTHS = 1, 24
 KNOWN_DIRECTIONS = frozenset(ROLE_DIRECTION.values())
 _NAME = re.compile(r"^[^\W\d_](?:[^\W\d_]|[ '-])*$", re.UNICODE)
 MAX_NAME = 60
+
+# Le LLM peut se tromper (ex. « Data Analyst » -> Data_Scientist, plus privilégié) ou être
+# manipulé : un rôle ou une direction extrait doit être CONFIRMÉ par le texte (mots-clés).
+ROLE_ALIASES = {
+    Role.ANALYSTE_MARKETING: ("analyste", "data analyst", "marketing"),
+    Role.DATA_SCIENTIST: ("data scientist", "data miner"),
+    Role.PRODUCT_OWNER: ("product owner", "chef de produit"),
+    Role.DATA_ENGINEER: ("data engineer", "ai engineer", "ingenieur data"),
+    Role.AUDITEUR_INTERNE: ("auditeur",),
+}
+DIRECTION_ALIASES = {
+    DIRECTION_RETAIL: ("retail", "marketing", "commercial"),
+    DIRECTION_DSI: ("dsi", "data office", "support", "operations"),
+    DIRECTION_AUDIT: ("audit", "conformite"),
+}
 
 
 class HrRejected(Exception):  # noqa: N818 - nom métier
@@ -50,6 +72,12 @@ def slug(text: str) -> str:
     """Minuscules ASCII sans accents (nom d'utilisateur)."""
     folded = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", "-", folded.lower()).strip("-")
+
+
+def confirmed(aliases: tuple[str, ...], text: str) -> bool:
+    """Un des mots-clés figure dans le texte (sans accents ni casse)."""
+    folded = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    return any(alias in folded for alias in aliases)
 
 
 def username_of(first_name: str, last_name: str) -> str:
@@ -108,6 +136,14 @@ def _months(raw: Mapping[str, Any]) -> int | None:
     return value
 
 
+def _role_confirmed(role: Role, direction: str | None, text: str) -> bool:
+    """Rôle cité dans le texte, ou impliqué par une direction confirmée qui n'a qu'un seul rôle."""
+    if confirmed(ROLE_ALIASES[role], text):
+        return True
+    sole = [r for r, d in ROLE_DIRECTION.items() if d == direction]
+    return sole == [role]
+
+
 def _target(role: Role | None, direction: str | None) -> tuple[Role, str]:
     """Rôle et direction cibles, cohérents entre eux (déduits l'un de l'autre si possible)."""
     if role is None:
@@ -122,7 +158,8 @@ def _target(role: Role | None, direction: str | None) -> tuple[Role, str]:
     return role, ROLE_DIRECTION[role]
 
 
-def validate(raw: Mapping[str, Any], now: datetime) -> HrPlan:
+def validate(raw: Mapping[str, Any], now: datetime, text: str | None = None) -> HrPlan:
+    """`text` : instruction d'origine ; fournie, elle doit confirmer le rôle et la direction."""
     if now.tzinfo is None:
         raise ValueError("now doit être un datetime avec fuseau horaire")
     action = raw.get("action")
@@ -130,19 +167,21 @@ def validate(raw: Mapping[str, Any], now: datetime) -> HrPlan:
         raise HrRejected("action_inconnue", str(action)[:40])
     first, last = _name(raw, "first_name"), _name(raw, "last_name")
     username = username_of(first, last)
-    role, direction, months = _role(raw), _direction(raw), _months(raw)
-    contract = raw.get("contract")
-
-    if action == "terminate":
-        if any(v is not None for v in (role, direction, months, contract)):
-            raise HrRejected("champs_inattendus", "terminate ne prend que le nom")
+    if action == "terminate":  # seul le nom compte : effet immédiat, tout autre champ est ignoré
         return HrPlan("terminate", username, first, last, valid_until=now)
+    role, direction = _role(raw), _direction(raw)
+    months = _months(raw) if action == "hire" else None
+    if text is not None:
+        direction_ok = direction is None or confirmed(DIRECTION_ALIASES[direction], text)
+        if not direction_ok:
+            raise HrRejected("direction_non_confirmee", str(direction))
+        if role is not None and not _role_confirmed(role, direction, text):
+            raise HrRejected("role_non_confirme", role.value)
+    contract = raw.get("contract")
 
     target_role, target_direction = _target(role, direction)
     mls = ROLE_MLS[target_role].value
-    if action == "mutate":
-        if months is not None or contract is not None:
-            raise HrRejected("champs_inattendus", "mutate ne change pas le contrat")
+    if action == "mutate":  # le contrat n'est pas modifié : contrat et durée éventuels sont ignorés
         return HrPlan("mutate", username, first, last, target_role, target_direction, mls)
 
     if contract not in CONTRACTS:

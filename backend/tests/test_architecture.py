@@ -36,13 +36,14 @@ TOOLS_FILES = [
     BACKEND / "src" / "sga" / "tools" / "inference.py",
     BACKEND / "src" / "sga" / "tools" / "chart.py",
     BACKEND / "src" / "sga" / "tools" / "rag.py",
+    BACKEND / "src" / "sga" / "iam" / "hr_rules.py",
 ]
 
 
 @pytest.mark.parametrize(
     "package_dir",
     [PDP_DIR, OPTIMIZER_DIR, *TOOLS_FILES],
-    ids=["pdp", "optimizer", "guard", "exec", "inference", "chart", "rag"],
+    ids=["pdp", "optimizer", "guard", "exec", "inference", "chart", "rag", "hr_rules"],
 )
 def test_decision_sans_import_llm_ast(package_dir):
     files = list(package_dir.rglob("*.py")) if package_dir.is_dir() else [package_dir]

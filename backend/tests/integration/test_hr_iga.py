@@ -96,9 +96,21 @@ class Env:
     def now(self):
         return self.clock["now"] or datetime.now(UTC)
 
+    @staticmethod
+    def text_for(raw):
+        """Texte d'instruction qui confirme le rôle et la direction (contrôle déterministe)."""
+        from sga.iam.hr_rules import DIRECTION_ALIASES, ROLE_ALIASES
+
+        words = [raw["action"]]
+        if raw.get("role"):
+            words.append(ROLE_ALIASES[Role(raw["role"])][0])
+        if raw.get("direction"):
+            words.append(DIRECTION_ALIASES[raw["direction"]][0])
+        return " ".join(words)
+
     def instruct(self, **raw):
         self.llm.raw = json.dumps(raw)
-        outcome = self.hr.handle("instruction de test")
+        outcome = self.hr.handle(self.text_for(raw))
         if raw.get("action") == "hire":
             self.created.append(f"{raw['first_name']}.{raw['last_name']}".lower())
         return outcome

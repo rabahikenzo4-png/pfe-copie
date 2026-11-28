@@ -31,6 +31,7 @@ source_modules =
     sga.tools.inference
     sga.tools.chart
     sga.tools.rag
+    sga.iam.hr_rules
 forbidden_modules =
     sga.llm
     ollama

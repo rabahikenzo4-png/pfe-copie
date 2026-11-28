@@ -35,7 +35,26 @@ et accord avant de coder ; ambiguïté → poser la question, ne pas inventer ; 
 d'accès** ; données 100 % synthétiques ; fin de phase = pytest + lint-imports + ruff verts puis résumé des
 critères ; **commit/push uniquement sur demande explicite**.
 
-## 2. Phase 7 (RAG, graphiques, anti-inférence) — IMPLÉMENTÉE, EN ATTENTE DE VALIDATION
+## 2a. Phase 8 (Agent RH NLP, midPoint) — IMPLÉMENTÉE, EN ATTENTE DE VALIDATION
+
+**État (2026-11-28)** : ADR 0011 ; profil Docker `iga` (midPoint 4.8.15, dépôt natif PostgreSQL, 2 Go) ;
+`sga.iam.{hr_rules,midpoint,keycloak_admin,provisioning,hr_service,bootstrap,reconcile}`, agent
+`sga.llm.hr_extract`, `POST /hr/instructions` (compte de service `sga-hr`), révocation immédiate des
+jetons côté PEP (`User.revoked_before` dans Neo4j). `pytest` : 1064 réussis avec la stack réelle
+(PostgreSQL, Neo4j, Keycloak, midPoint), 100 % de branches sur `sga.pdp`, `sga_guard`, `inference`,
+`chart`, `rag`, `iam.hr_rules`. Délais : `reports/phase8_propagation.json` (embauche → jeton 0,64 s,
+mutation → ancien jeton refusé 0,30 s, nouveau jeton 1,1 s). À faire : validation par l'utilisateur,
+essai sur la station (`--profile full`), planification de `python -m sga.iam.reconcile`.
+
+Mise en route (portable, profil isolé : arrêter l'API et libérer la mémoire d'Ollama) :
+```powershell
+docker compose -f infra/docker-compose.yml --profile iga up -d --no-recreate midpoint
+cd backend; uv run python -m sga.iam.bootstrap   # comptes de service sga-hr et sga-provisioning
+```
+Base existante : `08_midpoint.sql` appliqué à la main (additif) puis `ALTER ROLE midpoint LOGIN PASSWORD`.
+Tests réels : `SGA_TEST_MIDPOINT_URL=http://localhost:8090/midpoint` (+ Keycloak, Neo4j, PostgreSQL).
+
+## 2. Phase 7 (RAG, graphiques, anti-inférence) — VALIDÉE
 
 **État (2026-11-28)** : code, tests et ADR 0010 écrits ; commits locaux ; `pytest` vert (100 % de
 branches sur `sga.pdp`, `sga.tools.sql_guard`, `sga.tools.inference`, `sga.tools.chart`,
@@ -121,6 +140,17 @@ d'une attaque par différence. Les 4 points ci-dessous ont été **validés** pa
    Ollama via `host.docker.internal` ; sel du pseudonyme du radical = `SGA_HASH_SALT` (jamais dans `display_sql`).
 
 ## 4. Pièges rencontrés
+
+- **midPoint (Phase 8)** : le conteneur ignore `MIDPOINT_HOME` : monter le volume sur `/opt/midpoint/var`
+  (`MP_INIT_CFG` identique), sinon `ninja` et le serveur n'utilisent pas le même `config.xml` ;
+  `docker compose up --no-recreate` garde l'ancienne commande d'un conteneur existant (le supprimer).
+  Premier démarrage ≈ 2 min. Recherche REST : `POST /users/search` avec `{"query": {}}` (un corps vide
+  donne 400) ; caractères non ASCII : envoyer un fichier JSON (`--data-binary`) avec curl.
+- **Keycloak** : un import de realm ne s'applique qu'à la création ; les clients de service se créent par
+  `sga.iam.bootstrap`. Le client `sga-provisioning` doit avoir `fullScopeAllowed` vrai, sinon le jeton
+  n'embarque pas les rôles `realm-management` (403 sur l'API d'administration).
+- **Révocation** : si Neo4j est injoignable, toutes les routes protégées répondent 503 (fail-closed).
+- **LLM RH (1.5b)** : « Data Analyst » → `Data_Scientist` : refusé par la confirmation par le texte.
 
 - **Embeddings sur le GPU de 2 Go** : `nomic-embed-text` et `qwen2.5-coder:1.5b` ne tiennent pas ensemble ;
   l'embedding GPU a renvoyé des vecteurs identiques puis bloqué. Défaut : CPU (`OLLAMA_EMBED_NUM_GPU=0`,

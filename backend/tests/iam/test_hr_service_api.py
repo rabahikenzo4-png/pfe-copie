@@ -120,13 +120,13 @@ def test_extraction_illisible_et_llm_indisponible():
 
 def test_erreurs_de_provisionnement_metier_et_techniques():
     svc, _ = service(prov=Prov(ProvisioningError("utilisateur_existant", "nazim.benali")))
-    assert svc.handle("Embauche").code == "utilisateur_existant"
+    assert svc.handle("Embauche d'un analyste").code == "utilisateur_existant"
     svc, audit = service(prov=Prov(MidpointError("HTTP 500")))
-    out = svc.handle("Embauche")
+    out = svc.handle("Embauche d'un analyste")
     assert (out.status, out.code) == ("error", "midpoint_indisponible")
     assert kinds(audit)[-1] == "hr_failed" and "hr_applied" not in kinds(audit)
     svc, _ = service(prov=Prov(RuntimeError("neo4j")))
-    assert svc.handle("Embauche").code == "provisionnement"
+    assert svc.handle("Embauche d'un analyste").code == "provisionnement"
 
 
 def test_extraction_schema_prompt_et_parsing():
@@ -173,7 +173,7 @@ def hr_claims(**over):
 def test_hr_endpoint_reserve_au_compte_de_service_sga_hr(client, keys):
     svc, audit = service()
     app.dependency_overrides[get_hr_service] = lambda: svc
-    ok = client.post("/hr/instructions", json={"text": "Embauche de Nazim"},
+    ok = client.post("/hr/instructions", json={"text": "Embauche de Nazim, analyste"},
                      headers=bearer(make_token(keys.private, hr_claims())))  # fmt: skip
     assert ok.status_code == 200 and ok.json()["status"] == "applied"
     # un des 5 profils métier (même Data_Scientist) n'a pas le droit d'émettre une instruction RH
@@ -232,3 +232,18 @@ def test_registre_de_revocation_indisponible_fail_closed(client, keys):
     app.dependency_overrides[get_revocations] = lambda: Revocations(error=RuntimeError("neo4j"))
     resp = client.get("/me", headers=bearer(issued(keys, int(NOW.timestamp()))))
     assert (resp.status_code, resp.json()["detail"]) == (503, "revocation_check_unavailable")
+
+
+def test_role_ou_direction_non_confirmes_par_le_texte_sont_refuses():
+    """« Data Analyst » traduit en Data_Scientist par le LLM : refusé (pas d'escalade)."""
+    llm = Llm(json.dumps({**NAZIM, "role": "Data_Scientist"}))
+    prov = Prov()
+    svc, audit = service(llm, prov)
+    out = svc.handle("Embauche de Nazim Benali en tant que Data Analyst en CDD pour 6 mois")
+    assert (out.status, out.code) == ("rejected", "role_non_confirme")
+    assert prov.plans == [] and kinds(audit) == ["hr_instruction", "hr_rejected"]
+    mutate = json.dumps({"action": "mutate", "first_name": "A", "last_name": "B",
+                         "direction": "Direction de l'Audit / Direction Conformité"})  # fmt: skip
+    svc, _ = service(Llm(mutate), prov)
+    assert svc.handle("Mutation de A B vers le Retail").code == "direction_non_confirmee"
+    assert prov.plans == []
