@@ -183,8 +183,12 @@ def load(ds: Dataset, dsn: str, truncate: bool = False) -> bool:
                 _copy(cur, FLUX_TABLE, ds.flux)
         except psycopg.errors.UniqueViolation:
             conn.rollback()
-            return False
-    return True
+            loaded = False
+        else:
+            loaded = True
+        # Index dense des clients (anti-inférence, ADR 0010) : idempotent, appelé dans les deux cas.
+        conn.execute("SELECT refresh_client_index()")
+    return loaded
 
 
 def main(argv: list[str] | None = None) -> int:

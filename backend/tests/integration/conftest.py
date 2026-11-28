@@ -9,6 +9,7 @@ import pytest
 INIT = Path(__file__).resolve().parents[3] / "infra" / "postgres" / "init"
 SQL_FILES = [
     "01_schema.sql", "02_view.sql", "03_roles.sql", "04_ref_colonnes.sql", "06_audit.sql",
+    "07_rag_inference.sql",
 ]  # fmt: skip
 N = 300
 

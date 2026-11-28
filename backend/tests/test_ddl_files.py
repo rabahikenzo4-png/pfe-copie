@@ -50,3 +50,18 @@ def test_roles_sod_sans_select_donnees_clients():
     for g in grants:
         assert "dim_clients" not in g and "fact_flux_mensuels" not in g
     assert "sga_auditor" not in " ".join(g for g in sql.splitlines() if g.startswith("GRANT"))
+
+
+def test_inference_sql_droits_minimaux_et_idempotent():
+    sql = (INIT / "07_rag_inference.sql").read_text(encoding="utf-8")
+    grants = [ln for ln in sql.splitlines() if ln.startswith("GRANT")]
+    # sga_inference : la vue et client_index uniquement, jamais les tables de base
+    assert "GRANT SELECT ON v_clients_39_vars, client_index TO sga_inference;" in grants
+    assert not any("dim_clients" in g or "fact_flux" in g for g in grants)
+    # le chargeur n'a que EXECUTE sur la fonction de remplissage (aucun SELECT)
+    assert "GRANT EXECUTE ON FUNCTION refresh_client_index() TO sga_loader;" in grants
+    assert not any("SELECT" in g and "sga_loader" in g for g in grants)
+    assert "SECURITY DEFINER" in sql and "CREATE TABLE IF NOT EXISTS client_index" in sql
+    # le rôle existe dès 03 (05_passwords.sh s'exécute avant 07)
+    assert "'sga_inference'" in (INIT / "03_roles.sql").read_text(encoding="utf-8")
+    assert "sga_inference" in (INIT / "05_passwords.sh").read_text(encoding="utf-8")
