@@ -1,4 +1,4 @@
-﻿"""Policy Decision Point : moteur symbolique déterministe.
+"""PDP - Policy Decision Point (RBAC/ABAC/MLS/SoD/UCON/k-anonymat, Z3).
 
-RBAC/ABAC/MLS/SoD/UCON/k-anonymat (Z3). AUCUN import LLM (vérifié par lint-imports).
+Règle non négociable : ce module n'importe JAMAIS de LLM (voir ADR 0002).
 """

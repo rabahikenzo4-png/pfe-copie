@@ -1,2 +1,1 @@
-﻿"""Journal d'audit chaîné par hash (inaltérabilité)."""
-
+"""Journal d'audit chaîné par hash (1 décision PDP = 1 entrée)."""

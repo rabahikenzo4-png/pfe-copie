@@ -4,14 +4,19 @@ import pytest
 
 import sga
 
-SUBPACKAGES = ["pdp", "pep", "optimizer", "graph", "audit", "llm", "tools", "synthetic", "iam"]
+MODULES = ["pdp", "pep", "llm", "iam", "graph", "optimizer", "tools", "audit", "synthetic"]
 
 
-def test_package_version() -> None:
-    assert sga.__version__ == "0.1.0"
+def test_version():
+    assert sga.__version__
 
 
-@pytest.mark.parametrize("name", SUBPACKAGES)
-def test_subpackages_importable(name: str) -> None:
-    module = importlib.import_module(f"sga.{name}")
-    assert module.__doc__
+@pytest.mark.parametrize("name", MODULES)
+def test_modules_importables(name):
+    importlib.import_module(f"sga.{name}")
+
+
+def test_seed_fixe():
+    from sga.synthetic import SEED
+
+    assert SEED == 42

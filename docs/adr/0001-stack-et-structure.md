@@ -1,8 +1,14 @@
-# ADR-0001 — Stack et structure du dépôt
+# ADR 0001 — Stack et structure du dépôt
 
 **Statut :** accepté (Phase 0)
 
-- Monorepo : `backend/` (FastAPI, géré par `uv`, Python 3.12, compatible ≥ 3.11), `frontend/` (Next.js 14, Phase 9), `infra/` (Docker Compose, Keycloak, Neo4j, PostgreSQL), `docs/`.
-- Le paquet Python `sga` est en layout `src/` ; un sous-paquet par responsabilité (`pdp`, `pep`, `optimizer`, `graph`, `audit`, `llm`, `tools`, `synthetic`, `iam`).
-- Outillage : `pytest` (+cov), `ruff`, `import-linter`, CI GitHub Actions.
-- Deux environnements : portable (dev, modèle 1.5b) et station RTX 5070 (benchmark 7b, profil `full`).
+## Contexte
+Le cahier des charges (sections 4 et 7) impose le stack et un découpage en phases.
+
+## Décision
+- Monorepo : `backend/` (Python ≥ 3.11, FastAPI, géré par `uv`), `frontend/` (Next.js 14, pnpm), `infra/` (Docker, Keycloak, Neo4j, Postgres), `docs/adr/`.
+- Package `sga` en layout `src/`, un sous-package par responsabilité : `pdp`, `pep`, `llm`, `iam`, `graph`, `optimizer`, `tools`, `audit`, `synthetic`.
+- Outillage : `ruff` (lint), `pytest`, `import-linter` (contrats d'architecture), CI GitHub Actions.
+
+## Conséquences
+Les frontières entre modules sont vérifiées automatiquement ; tout changement de stack requiert un nouvel ADR.

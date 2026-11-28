@@ -385,8 +385,8 @@ wheels = [
 ]
 
 [[package]]
-name = "sga-copilot"
-version = "0.1.0"
+name = "sga"
+version = "0.0.0"
 source = { editable = "." }
 
 [package.dev-dependencies]
@@ -401,8 +401,8 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "import-linter", specifier = ">=2.1" },
-    { name = "pytest", specifier = ">=8.3" },
-    { name = "pytest-cov", specifier = ">=5.0" },
-    { name = "ruff", specifier = ">=0.8" },
+    { name = "import-linter", specifier = ">=2.0" },
+    { name = "pytest", specifier = ">=8" },
+    { name = "pytest-cov", specifier = ">=5" },
+    { name = "ruff", specifier = ">=0.6" },
 ]

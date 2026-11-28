@@ -1,2 +1,1 @@
-﻿"""Policy Enforcement Points : PEP d'entrée (JWT) et PEP outils."""
-
+"""PEP - Policy Enforcement Points (entrée, outils, sortie)."""

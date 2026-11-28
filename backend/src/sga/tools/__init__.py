@@ -1,2 +1,1 @@
-﻿"""Passerelle d'outils : RAG, Text-to-SQL (sql_guard), graphiques ECharts."""
-
+"""Outils : RAG sécurisé, Text-to-SQL + sql_guard, générateur de graphiques."""

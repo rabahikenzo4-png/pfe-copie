@@ -1,3 +1,4 @@
-﻿# Squelette Phase 0 — services ajoutés phase par phase (profils: light, full).
+# Squelette Phase 0 : les services sont ajoutés phase par phase
+# (Postgres: Phase 1, Keycloak: Phase 2, Neo4j: Phase 4, midPoint: Phase 8).
+# Profils prévus : light (portable) et full (station 5070).
 services: {}
-

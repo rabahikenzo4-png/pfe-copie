@@ -3,24 +3,11 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
-.import_linter_cache/
 .coverage
-htmlcov/
 dist/
 *.egg-info/
-
+.env
 node_modules/
 .next/
-frontend/test-results/
-frontend/playwright-report/
-
-.env
 *.log
-.idea/
-.vscode/
 .claude/settings.local.json
-
-# Données générées (reproductibles via seed=42)
-backend/data/
-*.parquet
-*.csv

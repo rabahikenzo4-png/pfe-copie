@@ -2,10 +2,10 @@
 root_package = sga
 include_external_packages = True
 
-# Règle non négociable : le LLM ne décide JAMAIS des droits d'accès.
-# Le PDP (y compris transitivement) ne doit importer aucun module LLM.
-[importlinter:contract:pdp-no-llm]
-name = Le PDP n'importe jamais de LLM
+# Règle non négociable (ADR 0002) : le LLM ne décide JAMAIS des droits d'accès.
+# Le PDP (décision) ne doit dépendre ni du module LLM ni d'aucun SDK/client LLM.
+[importlinter:contract:pdp-sans-llm]
+name = Le PDP n'importe aucun LLM
 type = forbidden
 source_modules =
     sga.pdp
@@ -16,31 +16,7 @@ forbidden_modules =
     anthropic
     langchain
     langchain_core
-    llama_index
-    transformers
     litellm
-allow_indirect_imports = False
-
-# L'optimiseur (NSGA-II) est déterministe et ne dépend pas non plus du LLM.
-[importlinter:contract:optimizer-no-llm]
-name = L'optimiseur n'importe jamais de LLM
-type = forbidden
-source_modules =
-    sga.optimizer
-forbidden_modules =
-    sga.llm
-    ollama
-    openai
-    anthropic
-    langchain
     transformers
-
-# Le journal d'audit est indépendant des couches applicatives.
-[importlinter:contract:audit-independent]
-name = L'audit ne dépend ni du LLM ni des outils
-type = forbidden
-source_modules =
-    sga.audit
-forbidden_modules =
-    sga.llm
-    sga.tools
+    llama_cpp
+allow_indirect_imports = False

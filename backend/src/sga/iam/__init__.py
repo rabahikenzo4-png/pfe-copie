@@ -1,2 +1,1 @@
-﻿"""Intégration Keycloak / midPoint (cycle de vie RH)."""
-
+"""IAM : intégration Keycloak (OIDC/JWT) et midPoint."""

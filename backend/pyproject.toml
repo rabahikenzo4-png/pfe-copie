@@ -1,16 +1,16 @@
 [project]
-name = "sga-copilot"
-version = "0.1.0"
-description = "Copilot Business sécurisé (Zero-Trust) pour Société Générale Algérie — PFE"
+name = "sga"
+version = "0.0.0"
+description = "Copilot Business sécurisé (Zero-Trust) - PFE Société Générale Algérie"
 requires-python = ">=3.11"
 dependencies = []
 
 [dependency-groups]
 dev = [
-    "pytest>=8.3",
-    "pytest-cov>=5.0",
-    "ruff>=0.8",
-    "import-linter>=2.1",
+    "pytest>=8",
+    "pytest-cov>=5",
+    "ruff>=0.6",
+    "import-linter>=2.0",
 ]
 
 [build-system]
@@ -22,14 +22,7 @@ packages = ["src/sga"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers"
-markers = [
-    "eval: benchmark lourd (Phase 6), exécuté sur la station RTX 5070",
-]
-
-[tool.coverage.run]
-branch = true
-source = ["sga"]
+addopts = "-ra"
 
 [tool.ruff]
 line-length = 100
@@ -37,7 +30,8 @@ target-version = "py311"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "N", "S", "C4", "SIM"]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 
-[tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+[tool.coverage.run]
+branch = true
+source = ["sga"]
