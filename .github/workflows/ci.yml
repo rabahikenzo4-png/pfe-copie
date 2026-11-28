@@ -21,9 +21,20 @@ jobs:
           --health-timeout 5s --health-retries 20
     env:
       SGA_TEST_DSN: postgresql://postgres:ci@localhost:5432/postgres
+      SGA_TEST_KEYCLOAK_URL: http://localhost:8080
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+      - name: Keycloak (realm sga)
+        working-directory: infra
+        run: |
+          docker compose --profile light up -d keycloak
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:9000/health/ready && exit 0
+            sleep 5
+          done
+          docker compose logs keycloak
+          exit 1
       - run: uv sync
       - run: uv run ruff check .
       - run: uv run lint-imports

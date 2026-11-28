@@ -37,5 +37,50 @@ services:
     command: ["python", "-m", "sga.synthetic.generate", "--seed", "42", "--n", "50000"]
     restart: "no"
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    profiles: [light, full]
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-change-me}
+      # Issuer fixe (iss des jetons) quel que soit l'hôte d'appel.
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8080}
+      KC_HEALTH_ENABLED: "true"
+      JAVA_OPTS_KC_HEAP: "-Xms256m -Xmx768m"
+      # Mot de passe de dev des 5 utilisateurs synthétiques (placeholder ${...} du realm).
+      SGA_KC_USER_PASSWORD: ${SGA_KC_USER_PASSWORD:-change-me}
+    ports:
+      - "${KEYCLOAK_PORT:-8080}:8080"
+      - "9000:9000"
+    volumes:
+      - ./keycloak/realm-sga.json:/opt/keycloak/data/import/realm-sga.json:ro
+    mem_limit: 1200m
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  api:
+    build: ../backend
+    profiles: [light, full]
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    environment:
+      # iss attendu = URL publique ; clés récupérées par le réseau Docker.
+      SGA_OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8080}/realms/sga
+      SGA_OIDC_JWKS_URL: http://keycloak:8080/realms/sga/protocol/openid-connect/certs
+    command: ["uvicorn", "sga.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+
 volumes:
   pgdata:

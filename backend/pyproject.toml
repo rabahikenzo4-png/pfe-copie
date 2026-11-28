@@ -4,8 +4,11 @@ version = "0.0.0"
 description = "Copilot Business sécurisé (Zero-Trust) - PFE Société Générale Algérie"
 requires-python = ">=3.11"
 dependencies = [
+    "fastapi>=0.165.0",
     "numpy>=2.4.6",
     "psycopg[binary]>=3.3.9",
+    "pyjwt[crypto]>=2.15.1",
+    "uvicorn>=0.55.0",
 ]
 
 [dependency-groups]
@@ -14,6 +17,7 @@ dev = [
     "pytest-cov>=5",
     "ruff>=0.6",
     "import-linter>=2.0",
+    "httpx>=0.29.0",
 ]
 
 [build-system]
