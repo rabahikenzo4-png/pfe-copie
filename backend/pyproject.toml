@@ -9,6 +9,7 @@ dependencies = [
     "psycopg[binary]>=3.3.9",
     "pyjwt[crypto]>=2.15.1",
     "uvicorn>=0.55.0",
+    "z3-solver>=5.4.1.0",
 ]
 
 [dependency-groups]
@@ -29,7 +30,7 @@ packages = ["src/sga"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers"
+addopts = "-ra --strict-markers --cov=sga.pdp --cov-branch --cov-report=term-missing:skip-covered --cov-fail-under=100"
 markers = ["integration: nécessite PostgreSQL (variable SGA_TEST_DSN, sinon ignoré)"]
 
 [tool.ruff]

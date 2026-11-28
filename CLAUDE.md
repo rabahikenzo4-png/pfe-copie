@@ -33,3 +33,5 @@ docs/adr/               .github/workflows/ci.yml
 
 ## Commandes
 - Tests / archi / lint : `cd backend; uv run pytest; uv run lint-imports; uv run ruff check .`
+- `pytest` impose 100 % de couverture de branches sur `sga.pdp` ; ajouter `--no-cov` pour un lancement partiel.
+- Tests d'intégration : `SGA_TEST_DSN` (PostgreSQL) et `SGA_TEST_KEYCLOAK_URL` (Keycloak), sinon ignorés.
