@@ -275,7 +275,7 @@ docker compose -f infra/docker-compose.yml --profile full up -d --build
 # 4. Peupler PostgreSQL avec les données synthétiques (50 000 clients / 600 000 lignes)
 cd backend
 uv sync
-uv run python -m synthetic.generate --seed 42 --n 50000
+uv run python -m sga.synthetic.generate --seed 42 --n 50000
 
 # 5. Lancer les tests unitaires, d'intégration et le benchmark Phase 6
 uv run pytest

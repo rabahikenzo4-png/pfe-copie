@@ -3,7 +3,10 @@ name = "sga"
 version = "0.0.0"
 description = "Copilot Business sécurisé (Zero-Trust) - PFE Société Générale Algérie"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "numpy>=2.4.6",
+    "psycopg[binary]>=3.3.9",
+]
 
 [dependency-groups]
 dev = [
@@ -22,7 +25,8 @@ packages = ["src/sga"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra"
+addopts = "-ra --strict-markers"
+markers = ["integration: nécessite PostgreSQL (variable SGA_TEST_DSN, sinon ignoré)"]
 
 [tool.ruff]
 line-length = 100

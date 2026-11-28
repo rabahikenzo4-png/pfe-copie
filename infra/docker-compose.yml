@@ -1,4 +1,41 @@
-# Squelette Phase 0 : les services sont ajoutés phase par phase
-# (Postgres: Phase 1, Keycloak: Phase 2, Neo4j: Phase 4, midPoint: Phase 8).
-# Profils prévus : light (portable) et full (station 5070).
-services: {}
+# Profils : light (portable) et full (station 5070). Services ajoutés phase par phase
+# (Keycloak: Phase 2, Neo4j: Phase 4, midPoint: Phase 8).
+# Ollama tourne sur l'hôte (OLLAMA_HOST), pas dans Docker.
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    profiles: [light, full]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sga}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: ${POSTGRES_DB:-sga}
+      SGA_LOADER_PASSWORD: ${SGA_LOADER_PASSWORD:-change-me}
+      SGA_APP_READER_PASSWORD: ${SGA_APP_READER_PASSWORD:-change-me}
+      SGA_DATA_ENGINEER_PASSWORD: ${SGA_DATA_ENGINEER_PASSWORD:-change-me}
+      SGA_AUDITOR_PASSWORD: ${SGA_AUDITOR_PASSWORD:-change-me}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sga} -d ${POSTGRES_DB:-sga}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Chargement idempotent des données synthétiques (seed=42) ; se termine après exécution.
+  seed:
+    build: ../backend
+    profiles: [light, full]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SGA_LOADER_DSN: postgresql://sga_loader:${SGA_LOADER_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-sga}
+    command: ["python", "-m", "sga.synthetic.generate", "--seed", "42", "--n", "50000"]
+    restart: "no"
+
+volumes:
+  pgdata:
