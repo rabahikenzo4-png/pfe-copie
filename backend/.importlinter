@@ -23,12 +23,14 @@ allow_indirect_imports = False
 
 # Le garde SQL et l'exécuteur appliquent la décision : aucun LLM ne doit pouvoir les influencer.
 [importlinter:contract:tools-securite-sans-llm]
-name = sql_guard, executor et inference n'importent aucun LLM
+name = sql_guard, executor, inference, chart et rag n'importent aucun LLM
 type = forbidden
 source_modules =
     sga.tools.sql_guard
     sga.tools.executor
     sga.tools.inference
+    sga.tools.chart
+    sga.tools.rag
 forbidden_modules =
     sga.llm
     ollama

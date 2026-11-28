@@ -28,6 +28,7 @@ class QueryResult:
     columns: tuple[str, ...]
     rows: list[tuple[Any, ...]]
     cohort: int | None  # plus petit groupe du résultat (agrégé) ; None sinon
+    cohorts: tuple[int, ...] = ()  # taille du groupe de chaque ligne (agrégé), pour les graphiques
 
 
 class SqlExecutor:
@@ -63,7 +64,9 @@ class SqlExecutor:
             cohort = min((int(r[-1]) for r in rows), default=None)
             if cohort is not None and cohort < self.k:
                 raise OutputBlocked("k_anonymity")
-            return QueryResult(names[:-1], [tuple(r[:-1]) for r in rows], cohort)
+            return QueryResult(
+                names[:-1], [tuple(r[:-1]) for r in rows], cohort, tuple(int(r[-1]) for r in rows)
+            )
         if rows and len(rows) < self.k:
             raise OutputBlocked("k_anonymity")
         return QueryResult(names, [tuple(r) for r in rows], None)

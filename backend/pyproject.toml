@@ -34,7 +34,7 @@ packages = ["src/sga"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = """-ra --strict-markers --cov=sga.pdp --cov=sga.tools.sql_guard \
---cov=sga.tools.inference --cov-branch \
+--cov=sga.tools.inference --cov=sga.tools.chart --cov=sga.tools.rag --cov-branch \
 --cov-report=term-missing:skip-covered --cov-fail-under=100"""
 markers = [
     "integration: nécessite PostgreSQL (variable SGA_TEST_DSN, sinon ignoré)",
@@ -53,6 +53,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 # Textes et jeux de données (prompts, questions, attaques) : lignes longues volontaires.
 "src/sga/llm/sqlgen.py" = ["E501"]
 "tests/eval/attacks.py" = ["E501"]
+"src/sga/tools/rag_corpus.py" = ["E501"]
 "tests/eval/questions_sql.py" = ["E501"]
 
 [tool.coverage.run]
