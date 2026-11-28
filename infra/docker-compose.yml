@@ -4,7 +4,7 @@
 services:
   postgres:
     image: pgvector/pgvector:pg16
-    profiles: [light, full]
+    profiles: [light, full, iga]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-sga}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
@@ -17,6 +17,7 @@ services:
       SGA_INFERENCE_PASSWORD: ${SGA_INFERENCE_PASSWORD:-change-me}
       SGA_RAG_READER_PASSWORD: ${SGA_RAG_READER_PASSWORD:-change-me}
       SGA_RAG_WRITER_PASSWORD: ${SGA_RAG_WRITER_PASSWORD:-change-me}
+      SGA_MIDPOINT_DB_PASSWORD: ${SGA_MIDPOINT_DB_PASSWORD:-change-me}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -43,7 +44,7 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.4
-    profiles: [light, full]
+    profiles: [light, full, iga]
     command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
@@ -74,7 +75,7 @@ services:
 
   neo4j:
     image: neo4j:5
-    profiles: [light, full]
+    profiles: [light, full, iga]
     environment:
       NEO4J_AUTH: neo4j/${SGA_NEO4J_PASSWORD:-change-me-too}
       NEO4J_server_memory_heap_initial__size: 256m
@@ -96,7 +97,7 @@ services:
   # Amorçage idempotent du graphe (catalogue des colonnes, rôles, projection de la politique).
   graph-seed:
     build: ../backend
-    profiles: [light, full]
+    profiles: [light, full, iga]
     depends_on:
       neo4j:
         condition: service_healthy
@@ -104,6 +105,78 @@ services:
       SGA_NEO4J_URI: bolt://neo4j:7687
       SGA_NEO4J_PASSWORD: ${SGA_NEO4J_PASSWORD:-change-me-too}
     command: ["python", "-m", "sga.graph", "seed"]
+    restart: "no"
+
+  # --- Phase 8 : IGA. Profil `iga` (isolé : sans API ni Ollama, plafond WSL2 de 6 Go) ou `full`. ---
+  # midPoint (4.8 LTS, dépôt natif PostgreSQL) est la source de vérité des identités ; notre service
+  # `sga.iam.provisioning` propage vers Keycloak et Neo4j (ADR 0011).
+  midpoint-init:
+    image: evolveum/midpoint:4.8.15-alpine
+    profiles: [full, iga]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: &midpoint-env
+      MP_INIT_CFG: /opt/midpoint/var
+      MP_SET_midpoint_repository_database: postgresql
+      MP_SET_midpoint_repository_jdbcUsername: midpoint
+      MP_SET_midpoint_repository_jdbcPassword: ${SGA_MIDPOINT_DB_PASSWORD:-change-me}
+      MP_SET_midpoint_repository_jdbcUrl: jdbc:postgresql://postgres:5432/midpoint
+      MP_UNSET_midpoint_repository_hibernateHbm2ddl: "1"
+      MP_NO_ENV_COMPAT: "1"
+    command:
+      - sh
+      - -c
+      - |
+        cd /opt/midpoint
+        bin/midpoint.sh init-native
+        if bin/ninja.sh -B info 2>&1 | grep -q ERROR; then
+          bin/ninja.sh -B run-sql --create --mode REPOSITORY
+          bin/ninja.sh -B run-sql --create --mode AUDIT
+        else
+          echo "schéma midPoint déjà présent : initialisation ignorée"
+        fi
+    volumes:
+      - midpoint_home:/opt/midpoint/var
+    restart: "no"
+
+  midpoint:
+    image: evolveum/midpoint:4.8.15-alpine
+    profiles: [full, iga]
+    depends_on:
+      midpoint-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *midpoint-env
+      MP_SET_midpoint_administrator_initialPassword: ${SGA_MIDPOINT_ADMIN_PASSWORD:-Change-me-1}
+      JAVA_OPTS: "-Xms512m -Xmx1024m -Dpython.cachedir=/tmp"
+    command: ["/opt/midpoint/bin/midpoint.sh", "container"]
+    ports:
+      - "${MIDPOINT_PORT:-8090}:8080"
+    volumes:
+      - midpoint_home:/opt/midpoint/var
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/midpoint/actuator/health | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+      start_period: 90s
+
+  # Comptes de service Keycloak (sga-hr, sga-provisioning) : idempotent, ne touche à aucun utilisateur.
+  hr-bootstrap:
+    build: ../backend
+    profiles: [light, full, iga]
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    environment:
+      SGA_KEYCLOAK_URL: http://keycloak:8080
+      SGA_KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      SGA_KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-change-me}
+      SGA_HR_CLIENT_SECRET: ${SGA_HR_CLIENT_SECRET:-change-me-hr}
+      SGA_PROVISIONING_SECRET: ${SGA_PROVISIONING_SECRET:-change-me-prov}
+    command: ["python", "-m", "sga.iam.bootstrap"]
     restart: "no"
 
   api:
@@ -134,5 +207,6 @@ services:
       - "8000:8000"
 
 volumes:
+  midpoint_home:
   pgdata:
   neo4jdata:
