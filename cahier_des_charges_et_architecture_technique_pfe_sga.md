@@ -259,8 +259,8 @@ Pour récupérer la dernière phase validée et exécuter l'ensemble du projet (
 
 ```bash
 # 1. Récupérer le code validé depuis GitHub
-git clone https://github.com/rabahikenzo4-png/pfe-copilot-sga.git
-cd pfe-copilot-sga
+git clone https://github.com/rabahikenzo4-png/pfe.git
+cd pfe
 git pull origin main
 cp .env.example .env
 
