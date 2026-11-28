@@ -17,6 +17,7 @@ from sga.pdp.model import (
     Verdict,
 )
 from sga.pdp.policy import DEFAULT_CATALOG, DEFAULT_POLICY, Policy
+from sga.pdp.visibility import DocScope, document_scope
 from sga.pdp.z3_engine import decide_z3 as decide
 from sga.pdp.z3_engine import verify_invariants
 
@@ -28,9 +29,11 @@ __all__ = [
     "Compartment",
     "Decision",
     "DecisionRequest",
+    "DocScope",
     "Policy",
     "Verdict",
     "decide",
     "decide_fast",
+    "document_scope",
     "verify_invariants",
 ]
