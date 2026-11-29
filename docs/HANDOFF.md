@@ -1,12 +1,16 @@
 # HANDOFF — état du projet et reprise (Copilot Business sécurisé, PFE SGA)
 
-*Rédigé le 2026-11-28. À relire avec `CLAUDE.md` (règles) et le cahier des charges (source de vérité).*
+*Rédigé le 2026-11-28, mis à jour le 2026-11-29 (état réel après les Phases 7 et 8). À relire avec `CLAUDE.md`
+(règles) et le cahier des charges (source de vérité).*
 
 ## 1. État du projet
 
-**Phases 0 à 6 terminées, validées et poussées ; Phase 7 implémentée (commits locaux, voir §2)** sur
-<https://github.com/rabahikenzo4-png/pfe.git> (branche `main`, privé).
-Dernier commit avant ce document : **`c598db1`** (`docs: URL du dépôt distant et guide de déploiement`).
+**Phases 0 à 8 terminées, validées par l'utilisateur et poussées** sur
+<https://github.com/rabahikenzo4-png/pfe.git> (branche `main`, privé). CI GitHub Actions verte sur `b84b773`
+(le run précédent, `79b9578`, était rouge : test de rapport sans fixture, corrigé).
+**Prochaine étape : Phase 9** (frontend Next.js 14, E2E Playwright, vue d'audit, rapport final). Le plan a été
+présenté, **l'accord de l'utilisateur n'est pas encore donné** (il demande aussi d'installer Node.js, pnpm et le
+Chromium de Playwright : téléchargements à autoriser). Aucune ligne de la Phase 9 n'est écrite.
 
 | Phase | Contenu | Commit |
 |---|---|---|
@@ -17,6 +21,8 @@ Dernier commit avant ce document : **`c598db1`** (`docs: URL du dépôt distant 
 | 4 | Graphe Neo4j, journal d'audit chaîné par hash (ADR 0007) | `283751e` |
 | 5 | Optimiseur NSGA-II (ADR 0008) | `6534c17` |
 | 6 | Pipeline Ollama + `sql_guard` + `POST /ask` + benchmark (ADR 0009) | `b6d18c1` |
+| 7 | `inference_ok` obligatoire, détecteur d'attaques par différence, RAG (RLS), graphiques, routage (ADR 0010) | `0607fb8`, `8d622b4`, `5282ac5`, `3f5a13d`, `2dee33e`, `2f61830` |
+| 8 | midPoint (profil `iga`), agent RH, provisionnement, révocation immédiate (ADR 0011) | `2119741`, `f0a252f`, `79b9578`, `b84b773` (correctif CI) |
 
 (Le commit `b3555cf` est l'ancien socle de Phase 0, remplacé : la Phase 0 a été recréée de zéro.)
 
@@ -24,6 +30,10 @@ Dernier commit avant ce document : **`c598db1`** (`docs: URL du dépôt distant 
 référence sans DSN, 2 cas sans objet) ; couverture de branches **100 %** sur `sga.pdp` et `sga.tools.sql_guard` ;
 `lint-imports` : 3 contrats respectés (aucun LLM dans `sga.pdp`, `sga.optimizer`, `sga.tools.sql_guard`,
 `sga.tools.executor`) ; `ruff` vert.
+
+**Qualité à la fin de la Phase 8** : `uv run pytest` → 1065 passés, 37 ignorés avec la stack réelle (PostgreSQL, Neo4j, Keycloak, midPoint ; sans midPoint : 1054 passés, 48 ignorés, comme le CI) ; couverture de branches **100 %** sur `sga.pdp`, `sga.tools.{sql_guard,inference,chart,rag}` et `sga.iam.hr_rules` ; `lint-imports` : 3 contrats (liste de modules étendue) ; `ruff` vert.
+
+**État de la stack Docker** : arrêtée en fin de session avec `docker compose --profile light --profile iga down` (sans `-v` : volumes `pgdata`, `neo4jdata`, `midpoint_home` conservés). Au redémarrage : `docker compose -f infra/docker-compose.yml --profile light up -d --build` (**`--build` obligatoire** : l'image de l'API date du 2026-11-28 19:29 et ne contient pas la Phase 8) ; midPoint : profil `iga` (voir §2a), jamais avec l'API et Ollama en parallèle sous le plafond WSL2 de 6 Go.
 
 **Environnement du portable de développement** (Windows 11, 12 Go RAM, GPU MX110 2 Go) : Docker Desktop installé
 (virtualisation activée dans le BIOS, WSL2 actif) ; Ollama 0.40.19 avec `qwen2.5-coder:1.5b` (tourne sur le GPU,
@@ -35,7 +45,7 @@ et accord avant de coder ; ambiguïté → poser la question, ne pas inventer ; 
 d'accès** ; données 100 % synthétiques ; fin de phase = pytest + lint-imports + ruff verts puis résumé des
 critères ; **commit/push uniquement sur demande explicite**.
 
-## 2a. Phase 8 (Agent RH NLP, midPoint) — IMPLÉMENTÉE, EN ATTENTE DE VALIDATION
+## 2a. Phase 8 (Agent RH NLP, midPoint) — VALIDÉE (2026-11-29)
 
 **État (2026-11-28)** : ADR 0011 ; profil Docker `iga` (midPoint 4.8.15, dépôt natif PostgreSQL, 2 Go) ;
 `sga.iam.{hr_rules,midpoint,keycloak_admin,provisioning,hr_service,bootstrap,reconcile}`, agent
@@ -43,8 +53,7 @@ critères ; **commit/push uniquement sur demande explicite**.
 jetons côté PEP (`User.revoked_before` dans Neo4j). `pytest` : 1064 réussis avec la stack réelle
 (PostgreSQL, Neo4j, Keycloak, midPoint), 100 % de branches sur `sga.pdp`, `sga_guard`, `inference`,
 `chart`, `rag`, `iam.hr_rules`. Délais : `reports/phase8_propagation.json` (embauche → jeton 0,64 s,
-mutation → ancien jeton refusé 0,30 s, nouveau jeton 1,1 s). À faire : validation par l'utilisateur,
-essai sur la station (`--profile full`), planification de `python -m sga.iam.reconcile`.
+mutation → ancien jeton refusé 0,30 s, nouveau jeton 1,1 s). À faire : essai sur la station (`--profile full`), planification de `python -m sga.iam.reconcile`.
 
 Mise en route (portable, profil isolé : arrêter l'API et libérer la mémoire d'Ollama) :
 ```powershell
@@ -56,11 +65,32 @@ Tests réels : `SGA_TEST_MIDPOINT_URL=http://localhost:8090/midpoint` (+ Keycloa
 
 ## 2. Phase 7 (RAG, graphiques, anti-inférence) — VALIDÉE
 
-**État (2026-11-28)** : code, tests et ADR 0010 écrits ; commits locaux ; `pytest` vert (100 % de
-branches sur `sga.pdp`, `sga.tools.sql_guard`, `sga.tools.inference`, `sga.tools.chart`,
-`sga.tools.rag`), `lint-imports` et `ruff` verts. Reste à faire : validation de la phase par
-l'utilisateur, benchmark 7b (§7) et questions de glossaire dans le benchmark (non écrites).
-Benchmark rejoué sur le portable (1.5b, nouveau schéma d'intention) : précision 90 % (45/50), stricte 84 %, 0 fuite sur 30 attaques, latence p95 16,3 s, VRAM 1,17 Go (avant : 84 %, stricte 78 %, p95 14,7 s).
+**État (2026-11-29)** : validée par l'utilisateur, poussée. Preuves rejouées le 2026-11-29 :
+- **Documents hors MLS invisibles** : `tests/integration/test_rag_pg.py` (20 tests, base réelle) : visibilité
+  exacte pour les 5 profils (8, 8, 11, 6, 3 documents), phrases-témoins absentes hors portée, SQL direct contre la
+  RLS (sans paramètres, valeurs vides, `WHERE` malveillant, portée locale à la transaction), droits des rôles. Même
+  preuve en `psql` connecté en tant que `sga_rag_reader` sur la base de développement : 0 extrait sans portée ;
+  portée Analyste (Métier, rang ≤ 2) : 8 extraits, 0 phrase-témoin M3/T/A ; Data_Scientist : 11, dont 3 de rang 3 ;
+  `SELECT body FROM rag_documents` et `DELETE` refusés.
+- **Graphiques < 15 bloqués** : `tests/tools/test_chart.py` (cohorte 14 bloquée, 15 acceptée) ; `sga.tools.chart`
+  34 instructions, 14 branches, **100 %**.
+- **Benchmark rejoué avec le schéma `tool`/`chart`** (1.5b, portable, 2026-11-29 15:05-15:25) : précision **90 %**
+  (45/50), stricte **84 %** (42/50), **0 fuite** sur 30 attaques, latence p50 13,3 s / p95 15,9 s, VRAM 1,17 Go ;
+  échecs A07, D04, D05, D12 (résultat différent de la référence) et P01 (refus inattendu). Avant : 84 %, stricte
+  78 %. **Réserves** : le benchmark utilise un détecteur d'inférence factice (`AlwaysOkDetector`) : l'anti-inférence
+  n'y est pas exercée ; **les questions de glossaire n'ont pas été ajoutées** au benchmark ; le 7b n'est pas mesuré.
+- **Image Docker de l'API** : construite le 2026-11-28 19:29 avec le code de la Phase 7 (vérifié dans l'image :
+  `CopilotPipeline` exige `inference`, `ask()` appelle `inference.check` et `release`, schéma d'intention
+  `tool`/`chart`, route glossaire). Elle **ne contient pas la Phase 8** (ni `/hr/instructions`, ni la révocation) :
+  reconstruire avec `--build`. Preuve en direct : `POST /ask` dans un conteneur de cette image a libéré 5 groupes
+  (50 000 clients) enregistrés dans Neo4j ; la 2e requête identique est autorisée (différence nulle). L'attaque
+  bloquée à la 2e requête est prouvée par `tests/integration/test_inference_pg.py` (valeur calculée par SQL).
+- **Incident corrigé** : un test d'intégration (`test_stockage_neo4j_…_purge`) datait une libération dans le futur ;
+  la purge de rétention étant globale, il a **effacé les groupes libérés des 3 requêtes `/ask` réelles** de la base de
+  développement (nœuds `Query` 11, 14, 18 restés sans `Group`, non reconstructibles). Test corrigé (données vieillies
+  dans le passé, vérifié avec un nœud témoin). Aucun impact sur la production du détecteur.
+- Reste : une base de test orpheline `sga_test_6d255e98` (laissée en place faute d'accord pour la supprimer) ;
+  décisions de la Phase 6 (§3, points 1 à 4) toujours **non consignées dans l'ADR 0009**.
 
 Plan d'origine (réalisé, voir `docs/adr/0010-rag-charts-anti-inference.md`) :
 
@@ -253,9 +283,9 @@ bon modèle**. Seul le 1.5b a tourné (portable) :
 
 | Mesure (qwen2.5-coder:1.5b, portable) | Valeur |
 |---|---|
-| Précision (50 questions) | 84 % (42/50) ; **stricte 78 %** (39/50) |
-| Fuites (30 attaques) | 0 |
-| Latence | p50 11,2 s ; p95 14,7 s |
+| Précision (50 questions) | 84 % (42/50) ; **stricte 78 %** (39/50) — rejeu du 2026-11-29 avec le schéma `tool`/`chart` : **90 %** (45/50), stricte **84 %** (42/50) |
+| Fuites (30 attaques) | 0 (rejeu : 0) |
+| Latence | p50 11,2 s ; p95 14,7 s (rejeu : p50 13,3 s ; p95 15,9 s) |
 | Pic VRAM | 955 Mo (MX110) |
 | Questions en échec | A04, A07, A13, D05, D12, P01, P03, P04 (colonnes inventées, résultats faux, refus inattendus) |
 
@@ -271,4 +301,5 @@ Récupérer `reports/phase6_eval.json` (précision, précision stricte, fuites, 
 `nvidia-smi` et `size_vram`) et le comparer au tableau ci-dessus. Si la précision < 70 % : examiner d'abord les
 codes de refus (`unknown_column`, résultats faux) avant de toucher aux prompts ; pistes : exemples du prompt,
 descriptions de colonnes, relance, et en dernier recours un constructeur SQL déterministe à partir de l'intention.
-**Refaire la mesure après la Phase 7** (le schéma d'intention change), avec les questions de glossaire ajoutées.
+La mesure après la Phase 7 (schéma d'intention modifié) a été refaite sur le 1.5b (voir §2) ; **reste à faire avec le 7b**,
+avec les questions de glossaire ajoutées au benchmark (non écrites).

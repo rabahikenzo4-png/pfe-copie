@@ -143,6 +143,18 @@ et `inference_block`. Les extraits ne sont pas rafraîchis automatiquement aprè
 corpus (ré-ingestion manuelle). La pertinence de la recherche dépend du modèle d'embedding ; aucun
 seuil de score n'est appliqué.
 
+## Résultats du rejeu du benchmark (Phase 6 rejouée avec le schéma `tool`/`chart`)
+Portable, `qwen2.5-coder:1.5b`, 2026-11-29 : précision **90 %** (45/50), stricte **84 %**, **0 fuite** sur 30
+attaques, latence p50 13,3 s / p95 15,9 s, VRAM 1,17 Go (avant : 84 % et 78 %). Réserves : détecteur d'inférence
+factice dans le benchmark (la détection est prouvée par les tests d'intégration), pas de questions de glossaire
+dans le benchmark, 7b non mesuré.
+
+## Incident de test (corrigé)
+La purge de rétention des groupes (`GraphReleaseHistory.release`) est globale par conception. Un test
+d'intégration qui libérait un groupe daté du futur a effacé les groupes libérés réels de la base de
+développement. Le test vieillit désormais ses propres données dans le passé ; une régression est détectée par
+un nœud témoin lors de la validation.
+
 ## Reste à consigner
-Décisions de Phase 6 non encore écrites (relance unique du LLM, précision stricte, substitutions
-signalées : voir `docs/HANDOFF.md` §3) et résultats du benchmark rejoué.
+Décisions de Phase 6 non encore écrites (relance unique du LLM, précision stricte, substitutions signalées :
+voir `docs/HANDOFF.md` §3).

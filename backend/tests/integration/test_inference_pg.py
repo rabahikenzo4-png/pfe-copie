@@ -8,7 +8,7 @@ n'est jamais écrit (journal en mémoire).
 import os
 import uuid
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import psycopg
 import pytest
@@ -272,17 +272,23 @@ def test_ecriture_d_historique_impossible_ne_rend_aucune_donnee(pg_data_dsn, dri
 
 # --- stockage Neo4j ----------------------------------------------------------------------------
 def test_stockage_neo4j_aller_retour_idempotence_et_purge(driver, cleanup):
+    """La purge de rétention est GLOBALE : le test ne date donc jamais une libération dans le futur
+    (cela effacerait les groupes réels de la base de développement). Il vieillit ses propres groupes
+    dans le passé, de sorte que seule la libération suivante, à l'heure réelle, les purge."""
     history = OffsetHistory(driver)
+    now = datetime.now(UTC)
     sub = f"test-inf-store-{uuid.uuid4().hex[:6]}"
     groups = [make_group(range(0, 20)), make_group(range(5000, 5030))]
-    history.release(sub, 1, NOW, groups)
-    history.release(sub, 1, NOW, groups)  # idempotent : pas de doublons
-    stored = history.released(sub, NOW - timedelta(days=90))
+    old = now - timedelta(days=100)
+    history.release(sub, 1, old, groups)
+    history.release(sub, 1, old, groups)  # idempotent : pas de doublons
+    stored = history.released(sub, now - timedelta(days=200))
     assert sorted((g.size, g.audit_seq) for g in stored) == [(20, TEST_SEQ + 1), (30, TEST_SEQ + 1)]
     assert {g.bits for g in stored} == {g.bits for g in groups}
     assert all(isinstance(g, StoredGroup) for g in stored)
-    # Purge : une libération plus de 90 jours après supprime les groupes expirés.
-    history.release(sub, 2, NOW + timedelta(days=91), [make_group(range(9000, 9020))])
-    left = history.released(sub, NOW - timedelta(days=90))
+    assert history.released(sub, now - timedelta(days=90)) == []  # hors fenêtre de 90 jours
+    # Purge : une libération à l'heure réelle supprime les groupes de plus de 90 jours.
+    history.release(sub, 2, now, [make_group(range(9000, 9020))])
+    left = history.released(sub, now - timedelta(days=200))
     assert [g.audit_seq for g in left] == [TEST_SEQ + 2]
-    assert history.released("test-inf-inconnu", NOW) == []
+    assert history.released("test-inf-inconnu", now) == []
