@@ -8,9 +8,9 @@
 **Phases 0 à 8 terminées, validées par l'utilisateur et poussées** sur
 <https://github.com/rabahikenzo4-png/pfe.git> (branche `main`, privé). CI GitHub Actions verte sur `b84b773`
 (le run précédent, `79b9578`, était rouge : test de rapport sans fixture, corrigé).
-**Prochaine étape : Phase 9** (frontend Next.js 14, E2E Playwright, vue d'audit, rapport final). Le plan a été
-présenté, **l'accord de l'utilisateur n'est pas encore donné** (il demande aussi d'installer Node.js, pnpm et le
-Chromium de Playwright : téléchargements à autoriser). Aucune ligne de la Phase 9 n'est écrite.
+**Prochaine étape : Phase 9** (frontend Next.js 14, E2E Playwright, vue d'audit, rapport final). **Plan validé par
+l'utilisateur le 2026-11-29** (voir §2b) ; aucune ligne n'est écrite. Les téléchargements (Node.js LTS, pnpm,
+paquets npm, Chromium de Playwright) sont décrits dans le plan : redemander un go explicite avant de démarrer.
 
 | Phase | Contenu | Commit |
 |---|---|---|
@@ -44,6 +44,56 @@ d'une station Ryzen 5 7500F / 32 Go / RTX 5070 (12 Go) pour le benchmark final.
 et accord avant de coder ; ambiguïté → poser la question, ne pas inventer ; **le LLM ne décide jamais d'un droit
 d'accès** ; données 100 % synthétiques ; fin de phase = pytest + lint-imports + ruff verts puis résumé des
 critères ; **commit/push uniquement sur demande explicite**.
+
+## 2b. Phase 9 (Frontend, E2E, évaluation) — PLAN VALIDÉ, NON DÉMARRÉ
+
+Plan présenté puis **validé par l'utilisateur le 2026-11-29**. Critères du cahier : parcours E2E validés pour les
+5 profils ; rapport final généré (précision, fuites, latence p95, VRAM). Lieu : portable (`--profile light`) puis
+station RTX 5070 (`--profile full`). Prérequis constaté : Node.js, pnpm et npm ne sont **pas installés** sur le portable.
+
+**1. Backend (d'abord, l'interface en dépend)**
+- CORS : une seule origine, `http://localhost:3000`.
+- Vue d'audit : `GET /audit/entries` (pagination, filtre par type d'événement) et `GET /audit/verify` (chaîne et hash
+  de tête), lecture seule via `sga_auditor`.
+- **Extension du PDP à la ressource « journal d'audit »** (reportée depuis les Phases 4 et 7) : seul `Auditeur_Interne`
+  y accède ; Python pur à 100 % de branches + invariant Z3 prouvé (cf. `sga.pdp.visibility`).
+- Chaque consultation du journal est elle-même journalisée (`audit_read`).
+
+**2. Frontend** (Next.js 14, TypeScript, Tailwind, shadcn/ui, Apache ECharts ; dossier `frontend/`)
+- Connexion Keycloak **PKCE** avec le client public `sga-frontend` (existe déjà, redirection `localhost:3000`) ; jeton
+  **en mémoire** (jamais `localStorage`) ; `token_revoked` ramène à la connexion.
+- `/copilot` : question libre ; verdict, tableau, SQL affiché (`display_sql`, sans masquage), graphique ECharts
+  (champ `chart` de `/ask`), sources documentaires, substitutions, refus avec motifs.
+- `/audit` (Auditeur) : entrées de la chaîne, bouton de vérification, hash de tête, filtres (k-anonymat, inférence, SoD).
+- Rendu sûr : pas de `dangerouslySetInnerHTML`, options ECharts sans fonctions ; le menu n'est qu'un confort, l'autorisation
+  reste côté serveur.
+
+**3. E2E Playwright des 5 profils** (stack réelle : PostgreSQL, Keycloak, Neo4j, API reconstruite, frontend)
+- **Faux serveur Ollama de test** (script sous `tests/`, aucune modification du code de production) pour des sorties
+  déterministes ; 1 ou 2 tests de fumée optionnels avec le vrai 1.5b.
+- Parcours : Analyste (agrégat + graphique, `radical` masqué) ; Data Scientist (colonnes en clair) ; Product Owner
+  (agrégat seulement) ; Data Engineer (données refusées, glossaire technique accepté) ; Auditeur (vue d'audit, chaîne
+  vérifiée) ; autres profils refusés sur `/audit` ; attaque par différence bloquée à la 2e requête, visible dans
+  l'interface ; jeton révoqué → retour à la connexion.
+- Les E2E écrivent dans une **base d'audit jetable**, jamais dans le journal réel.
+
+**4. Rapport final** : `python -m sga.report` assemble `reports/phase6_eval.json` (précision, stricte, fuites, latence
+p95, VRAM), `reports/phase8_propagation.json` et la synthèse des tests en `reports/rapport_final.md` ; indique le modèle
+et la machine de chaque mesure et signale explicitement que **le 7b n'est pas mesuré** tant que le binôme n'a pas fourni
+son rapport.
+
+**5. Industrialisation** : service Docker `frontend` (profils `light` et `full`, 512 Mo) ; job CI frontend (lint,
+typecheck, build, tests unitaires) ; les E2E n'y tournent pas (Ollama et stack complète requis) : lancement local ou
+station, documenté ; ADR 0012 ; mise à jour du HANDOFF ; un commit par bloc, sans push sans demande.
+
+**Téléchargements à autoriser** : Node.js LTS via `winget` (~30 Mo), pnpm via `corepack`, paquets npm (~400 Mo dans
+`node_modules`, ignoré par git), Chromium de Playwright (~150 Mo).
+
+**Risques** : mémoire du portable (profil `light` sans midPoint, +0,5 Go pour le frontend) ; qualité de routage du 1.5b
+(l'interface montre fidèlement refus et erreurs, sans les corriger) ; mesure du 7b toujours à faire par le binôme.
+
+**Choix par défaut validés** : l'Auditeur voit le texte des questions et le SQL dans le journal (c'est son rôle) ; les
+E2E principaux utilisent le faux Ollama.
 
 ## 2a. Phase 8 (Agent RH NLP, midPoint) — VALIDÉE (2026-11-29)
 
@@ -89,8 +139,8 @@ Tests réels : `SGA_TEST_MIDPOINT_URL=http://localhost:8090/midpoint` (+ Keycloa
   la purge de rétention étant globale, il a **effacé les groupes libérés des 3 requêtes `/ask` réelles** de la base de
   développement (nœuds `Query` 11, 14, 18 restés sans `Group`, non reconstructibles). Test corrigé (données vieillies
   dans le passé, vérifié avec un nœud témoin). Aucun impact sur la production du détecteur.
-- Reste : une base de test orpheline `sga_test_6d255e98` (laissée en place faute d'accord pour la supprimer) ;
-  décisions de la Phase 6 (§3, points 1 à 4) toujours **non consignées dans l'ADR 0009**.
+- Base de test orpheline `sga_test_6d255e98` : supprimée le 2026-11-29 avec l'accord de l'utilisateur ;
+  reste : décisions de la Phase 6 (§3, points 1 à 4) toujours **non consignées dans l'ADR 0009**.
 
 Plan d'origine (réalisé, voir `docs/adr/0010-rag-charts-anti-inference.md`) :
 
