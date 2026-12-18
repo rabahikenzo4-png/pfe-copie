@@ -13,6 +13,12 @@
       "type": "integer",
       "minimum": 15
     },
+    "plafond_export": {
+      "description": "Nombre maximal de lignes d'un export de ciblage (5000 par défaut, Q7 du rapport v2).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100000
+    },
     "familles": {
       "type": "object",
       "additionalProperties": false,

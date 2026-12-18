@@ -19,7 +19,8 @@ Données **100 % synthétiques** (graine 42), rien ne sort de l'infrastructure l
 | Étape 0 v1 | Correctifs de sécurité rapides (D1, D3, D4, D6) | fait |
 | **P0** | Suppression de midPoint, Keycloak et du parcours RH ; contrats figés ; socle Docker allégé | **fait** |
 | **P1** | Catalogue des données, schémas `ref` et `core`, générateur au format long, vue matérialisée `copilot.client_360` | **fait** (l'ancien schéma coexiste jusqu'à P6) |
-| P2 à P10 | Matrice et PDP, authentification JWT, anti-inférence, client LLM, couche sémantique, optimiseur, RAG, frontend, mesures | à faire |
+| **P2** | Matrice d'accès (`policy/matrice.yaml`), PDP par famille (`sga.pdp.acces`), SoD, 15 invariants prouvés par Z3 | **fait** (l'ancien PDP coexiste jusqu'à P6) |
+| P3 à P10 | Authentification JWT, anti-inférence, client LLM, couche sémantique, optimiseur, RAG, frontend, mesures | à faire |
 
 Entre P0 et P3, l'API n'a pas d'émetteur de jetons : elle vérifie des jetons RS256 (les tests en génèrent),
 l'émission interne arrive en phase P3 (ADR 0019).

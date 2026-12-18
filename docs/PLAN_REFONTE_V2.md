@@ -176,6 +176,11 @@ k-anonymat sur les clients distincts (incohérences I1, I8, I13 et défaut D2).
 - SoD S1 (AUD n'agit pas sur son propre compte) et S2 (pas de validation de son propre export).
 - k-anonymat : `COUNT(DISTINCT id_client) >= 15` pour `AGREGE`, classes ≥ 15 pour `GENERALISE`.
 
+**Réalisé en P2 :** `sga.pdp.acces` (modèle, chargeur et invariants durs de la matrice, moteur, actions SoD, preuves Z3), `policy/matrice.yaml`
+(21 postes, plafond d'export 5000). *Écarts au plan :* le nouveau PDP est écrit **à côté** de l'ancien (les consommateurs sont
+basculés en P6, comme pour le schéma en P1) ; la SoD dynamique est une table d'actions en code ; le contexte heure et canal
+n'est pas implémenté faute de besoin défini ; le contrat de la matrice gagne le champ optionnel `plafond_export`.
+
 **P2.3 — Preuves Z3 en CI**
 - Invariants de la matrice : AUD tout à `REFUSE`, `FLUX` refusé pour MKT et PRD, `IDENTIFIANT` jamais en
   `CLAIR`, MLS respecté, DAT sans export.

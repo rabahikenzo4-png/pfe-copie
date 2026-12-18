@@ -988,6 +988,9 @@ Les identifiants sont conservés depuis la version 1 ; ceux devenus sans objet s
     une table `ref.region`.
 11. Accepte-t-elle une **démonstration avec le LLM sur une machine distante** (station du binôme via Tailscale),
     avec un repli sur le portable ou sur une vidéo si la station est injoignable ?
+12. Un **ciblage marketing** peut-il filtrer sur une colonne « agrégat seul » (non-détenteurs d'épargne, par
+    exemple) ? La matrice actuelle l'interdit ; l'autoriser expose la détention individuelle dans l'export
+    (`export: true` sur `PRODUITS` pour MKT). Voir l'ADR 0013.
 
 ---
 
