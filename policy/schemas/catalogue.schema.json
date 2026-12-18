@@ -74,6 +74,16 @@
         "generalisation": {
           "description": "Généralisation appliquée en mode GENERALISE.",
           "enum": ["tranche_age_10", "annee", "wilaya"]
+        },
+        "mois": {
+          "description": "Colonnes de flux : mois de la période (1 à 12) lu dans core.mouvement_mensuel.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "mesure": {
+          "description": "Colonnes de flux : mesure de core.mouvement_mensuel pivotée dans la colonne.",
+          "enum": ["debit_montant", "debit_freq", "credit_montant", "credit_freq"]
         }
       }
     }

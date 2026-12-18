@@ -40,11 +40,11 @@ colonnes:
   - {nom: radical, table: core.client_identite, type: texte, groupe: IDENTIFIANT, libelle: Radical client}
   - {nom: age, table: core.client, type: entier, groupe: QUASI_ID, libelle: Âge, generalisation: tranche_age_10}
   - {nom: date_entree_relation, table: core.client, type: date, groupe: QUASI_ID, libelle: Date d'entrée en relation, generalisation: annee}
-  - {nom: code_agence, table: core.client, type: texte, groupe: QUASI_ID, libelle: Agence, generalisation: wilaya}
+  - {nom: code_agence, table: core.client, type: texte, groupe: QUASI_ID, libelle: Agence}
   - {nom: id_segment, table: core.client, type: entier, groupe: REFERENTIEL, libelle: Segment}
   - {nom: top_client_actif, table: core.client, type: booleen, groupe: ACTIVITE, libelle: Client actif, description: Fourni par la source (Q5)}
   - {nom: top_engagement, table: core.client, type: booleen, groupe: PRODUITS, libelle: Engagement bancaire, description: Fourni par la source (Q4)}
   - {nom: detient_epargne, table: copilot.client_360, source: core.client_produit, type: booleen, groupe: PRODUITS, libelle: Détient l'épargne, produit: epargne}
   - {nom: score_attrition, table: copilot.client_360, source: core.client_score, type: decimal, groupe: SCORE_ATTRITION, libelle: Score d'attrition}
   - {nom: score_appetence_epargne, table: copilot.client_360, source: core.client_score, type: decimal, groupe: SCORES_APPETENCE, libelle: Appétence épargne, produit: epargne}
-  - {nom: debit_montant, table: copilot.client_360, source: core.mouvement_mensuel, type: decimal, groupe: FLUX, libelle: Montant des débits du mois}
+  - {nom: debit_janv, table: copilot.client_360, source: core.mouvement_mensuel, type: decimal, groupe: FLUX, libelle: Débit janvier, mois: 1, mesure: debit_montant}

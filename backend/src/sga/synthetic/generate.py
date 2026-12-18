@@ -162,7 +162,7 @@ def dataset_hash(ds: Dataset) -> str:
     return h.hexdigest()
 
 
-def _copy(cur, table: str, data: dict[str, np.ndarray]) -> None:
+def copy_rows(cur, table: str, data: dict[str, np.ndarray]) -> None:
     cols = list(data)
     rows = zip(*(data[c].tolist() for c in cols), strict=True)
     with cur.copy(f"COPY {table} ({', '.join(cols)}) FROM STDIN") as copy:
@@ -179,8 +179,8 @@ def load(ds: Dataset, dsn: str, truncate: bool = False) -> bool:
             with conn.cursor() as cur:
                 if truncate:
                     cur.execute(f"TRUNCATE {FLUX_TABLE}, {DIM_TABLE}")
-                _copy(cur, DIM_TABLE, ds.clients)
-                _copy(cur, FLUX_TABLE, ds.flux)
+                copy_rows(cur, DIM_TABLE, ds.clients)
+                copy_rows(cur, FLUX_TABLE, ds.flux)
         except psycopg.errors.UniqueViolation:
             conn.rollback()
             loaded = False
@@ -198,19 +198,31 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dsn", default=os.environ.get("SGA_LOADER_DSN"))
     ap.add_argument("--dry-run", action="store_true", help="génère et affiche le hash, sans DB")
     ap.add_argument("--truncate", action="store_true", help="vide les tables avant chargement")
+    ap.add_argument(
+        "--schema", choices=["ancien", "normalise", "tous"], default="tous",
+        help="schéma à charger : l'ancien (jusqu'à P6), le normalisé (core) ou les deux",
+    )  # fmt: skip
     args = ap.parse_args(argv)
+    from sga.synthetic.normalise import load_normalise, normalise_hash, normaliser
 
     ds = generate(args.n, args.seed)
+    ds_n = normaliser(ds, args.seed)
     print(f"seed={args.seed} clients={args.n} flux={args.n * N_MOIS} sha256={dataset_hash(ds)}")
+    print(f"normalisé sha256={normalise_hash(ds_n)}")
     if args.dry_run:
         return 0
     if not args.dsn:
         print("DSN manquant : --dsn ou SGA_LOADER_DSN", file=sys.stderr)
         return 2
-    if load(ds, args.dsn, args.truncate):
-        print("chargement terminé")
-    else:
-        print("base déjà peuplée (utiliser --truncate pour recharger)")
+    for schema, charger, jeu in (
+        ("ancien", load, ds), ("normalise", load_normalise, ds_n)
+    ):  # fmt: skip
+        if args.schema not in (schema, "tous"):
+            continue
+        if charger(jeu, args.dsn, args.truncate):
+            print(f"chargement terminé ({schema})")
+        else:
+            print(f"base déjà peuplée ({schema} ; utiliser --truncate pour recharger)")
     return 0
 
 

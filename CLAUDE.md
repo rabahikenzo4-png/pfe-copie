@@ -50,4 +50,6 @@ policy/{schemas,exemples}/   semantic/   docs/{adr,contrats}/   .github/workflow
 - Benchmark Phase 6 (Ollama requis, opt-in) : `SGA_EVAL=1 SGA_EVAL_DSN=<DSN sga_app_reader> uv run pytest tests/eval/ -v -s` ;
   `SGA_EVAL_ENFORCE=1` impose précision ≥ 70 % et VRAM ≤ 12 Go (station RTX 5070, modèle 7b). Rapport : `reports/`.
 - Tests d'intégration : `SGA_TEST_DSN` (PostgreSQL) et `SGA_TEST_NEO4J_URI` (Neo4j), sinon ignorés.
+- Schéma normalisé : après toute modification de `policy/catalogue.yaml` ou des référentiels,
+  `cd backend; uv run python -m sga.policy.ddl` régénère `10_ref_donnees.sql` et `11_client_360.sql` (un test vérifie qu'ils sont à jour).
 - Secrets : `cd backend; uv run python -m sga.settings init` (écrit `../.env`) puis `docker compose --env-file ../.env ...`.

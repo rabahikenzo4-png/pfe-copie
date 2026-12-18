@@ -1,0 +1,92 @@
+# Catalogue des données : source de vérité des colonnes, de leur groupe et de leur sensibilité.
+# Contrat : policy/schemas/catalogue.schema.json (validé par sga.policy.catalogue).
+# Lu par : le générateur SQL (python -m sga.policy.ddl), le PDP (P2), le graphe et le compilateur (P6),
+# l'optimiseur (P7). Les 39 variables du dictionnaire des données y sont reprises (mêmes noms
+# snake_case) ; la classification par groupe remplace l'ancienne sensibilité (incohérence I2).
+#
+# `table` : où le Copilot lit la colonne (copilot.client_360, sauf l'identifiant).
+# `source` : table d'origine dans le schéma normalisé (rapport v2, partie 5.3).
+version: 1
+
+groupes:
+  IDENTIFIANT:
+    libelle: Identifiant direct
+    rang: null                       # hors rang : stocké à part (core.client_identite)
+    modes_applicables: [REFUSE, PSEUDONYMISE, EXPORT_FINALISE]
+  QUASI_ID:
+    libelle: Quasi-identifiants
+    rang: 2
+    modes_applicables: [REFUSE, AGREGE, GENERALISE]
+  REFERENTIEL:
+    libelle: Référentiels client
+    rang: 1
+    modes_applicables: [REFUSE, AGREGE, CLAIR]
+  ACTIVITE:
+    libelle: Activité
+    rang: 1
+    modes_applicables: [REFUSE, AGREGE, CLAIR]
+  PRODUITS:
+    libelle: Détention de produits
+    rang: 2
+    modes_applicables: [REFUSE, AGREGE, CLAIR]
+  SCORE_ATTRITION:
+    libelle: Score d'attrition
+    rang: 3
+    modes_applicables: [REFUSE, AGREGE, CLAIR]
+  SCORES_APPETENCE:
+    libelle: Scores d'appétence
+    rang: 3
+    modes_applicables: [REFUSE, AGREGE, CLAIR]
+  FLUX:
+    libelle: Flux mensuels
+    rang: 4
+    modes_applicables: [REFUSE, AGREGE, CLAIR]
+
+colonnes:
+  # IDENTIFIANT
+  - {nom: radical, table: core.client_identite, type: texte, groupe: IDENTIFIANT, libelle: Radical, description: Identifiant unique du client (PII critique).}
+  # QUASI_ID
+  - {nom: age, table: copilot.client_360, source: core.client, type: entier, groupe: QUASI_ID, libelle: Âge, description: Âge du client., generalisation: tranche_age_10}
+  - {nom: date_entree_relation, table: copilot.client_360, source: core.client, type: date, groupe: QUASI_ID, libelle: Date entrée en relation, description: Début de la relation client-banque., generalisation: annee}
+  - {nom: code_agence, table: copilot.client_360, source: core.client, type: texte, groupe: QUASI_ID, libelle: Code agence, description: Agence bancaire de rattachement.}
+  - {nom: wilaya, table: copilot.client_360, source: ref.wilaya, type: texte, groupe: QUASI_ID, libelle: Wilaya, description: "Wilaya de rattachement du client (le plus souvent celle de son agence, pas toujours)."}
+  # REFERENTIEL
+  - {nom: segment, table: copilot.client_360, source: ref.segment, type: texte, groupe: REFERENTIEL, libelle: Libellé Segment, description: Segment marketing existant.}
+  - {nom: categorie_client, table: copilot.client_360, source: ref.categorie_client, type: texte, groupe: REFERENTIEL, libelle: Libellé profil SGA, description: Profil commercial attribué au client (anciennement libelle_profil_sga).}
+  # ACTIVITE (fournis par la source, sans règle de calcul : Q5)
+  - {nom: top_client_actif, table: copilot.client_360, source: core.client, type: booleen, groupe: ACTIVITE, libelle: Top Client Actif, description: Statut actif (1) ou inactif (0).}
+  - {nom: top_csm, table: copilot.client_360, source: core.client, type: booleen, groupe: ACTIVITE, libelle: Top CSM, description: Indicateur client sans mouvement.}
+  # PRODUITS
+  - {nom: cpt_cheque_dinars_115, table: copilot.client_360, source: core.client_produit, type: booleen, groupe: PRODUITS, libelle: Cpt chèque dinars 115, description: "Détention d'un compte chèque en dinars (115).", produit: cheque_115}
+  - {nom: cpt_devise_122, table: copilot.client_360, source: core.client_produit, type: booleen, groupe: PRODUITS, libelle: CPT Devise 122, description: "Détention d'un compte devise (122).", produit: devise_122}
+  - {nom: cpt_ccp_128, table: copilot.client_360, source: core.client_produit, type: booleen, groupe: PRODUITS, libelle: Cpt CCP 128, description: "Détention d'un compte CCP (128).", produit: ccp_128}
+  - {nom: top_epargne, table: copilot.client_360, source: core.client_produit, type: booleen, groupe: PRODUITS, libelle: Top Epargne, description: "Détention d'un produit d'épargne.", produit: epargne}
+  - {nom: top_carte, table: copilot.client_360, source: core.client_produit, type: booleen, groupe: PRODUITS, libelle: Top Carte, description: "Détention d'une carte bancaire.", produit: carte}
+  - {nom: pack, table: copilot.client_360, source: core.client_produit, type: booleen, groupe: PRODUITS, libelle: Pack, description: "Détention d'un pack bancaire.", produit: pack}
+  - {nom: appli, table: copilot.client_360, source: core.client_produit, type: booleen, groupe: PRODUITS, libelle: APPLI, description: "Utilisation de l'application mobile SGA.", produit: appli}
+  - {nom: top_credit_ppi, table: copilot.client_360, source: core.client_produit, type: booleen, groupe: PRODUITS, libelle: TOP Crédit PPI, description: "Détention d'un crédit PPI (Immobilier).", produit: ppi}
+  - {nom: top_credit_ppo, table: copilot.client_360, source: core.client_produit, type: booleen, groupe: PRODUITS, libelle: Top Crédit PPO, description: "Détention d'un crédit PPO (Consommation).", produit: ppo}
+  - {nom: credit_moto, table: copilot.client_360, source: core.client_produit, type: booleen, groupe: PRODUITS, libelle: Crédit Moto, description: "Détention d'un crédit moto.", produit: moto}
+  - {nom: credit_location, table: copilot.client_360, source: core.client_produit, type: booleen, groupe: PRODUITS, libelle: Crédit Location, description: "Détention d'un crédit location.", produit: location}
+  - {nom: top_engagement, table: copilot.client_360, source: core.client, type: booleen, groupe: PRODUITS, libelle: TOP Engagement, description: "Existence d'un engagement bancaire global. Indicateur global fourni par la source (Q4)."}
+  # SCORE_ATTRITION
+  - {nom: score_attrition, table: copilot.client_360, source: core.client_score, type: decimal, groupe: SCORE_ATTRITION, libelle: "Score d'attrition", description: Risque de désengagement (churn) du client.}
+  # SCORES_APPETENCE
+  - {nom: score_appetence_epargne, table: copilot.client_360, source: core.client_score, type: decimal, groupe: SCORES_APPETENCE, libelle: Score appétence Epargne, description: "Probabilité d'intérêt pour l'épargne.", produit: epargne}
+  - {nom: score_appetence_carte, table: copilot.client_360, source: core.client_score, type: decimal, groupe: SCORES_APPETENCE, libelle: Score appétence Carte, description: Appétence pour une carte bancaire., produit: carte}
+  - {nom: score_appetence_appli, table: copilot.client_360, source: core.client_score, type: decimal, groupe: SCORES_APPETENCE, libelle: Score appétence APPLI, description: "Appétence pour l'application mobile.", produit: appli}
+  - {nom: score_appetence_ppi, table: copilot.client_360, source: core.client_score, type: decimal, groupe: SCORES_APPETENCE, libelle: Score appétence PPI, description: Appétence pour le crédit PPI., produit: ppi}
+  - {nom: score_appetence_ppo, table: copilot.client_360, source: core.client_score, type: decimal, groupe: SCORES_APPETENCE, libelle: Score appétence PPO, description: Appétence pour le crédit PPO., produit: ppo}
+  # FLUX : trois premiers mois du jeu (le dictionnaire n'en décrit que trois ; core.mouvement_mensuel en garde 12)
+  - {nom: debit_janv, table: copilot.client_360, source: core.mouvement_mensuel, type: decimal, groupe: FLUX, libelle: Débit Janv, description: Montant des débits en janv., mois: 1, mesure: debit_montant}
+  - {nom: freq_debit_janv, table: copilot.client_360, source: core.mouvement_mensuel, type: entier, groupe: FLUX, libelle: Freq débit Janv, description: Fréquence des débits en janv., mois: 1, mesure: debit_freq}
+  - {nom: credit_janv, table: copilot.client_360, source: core.mouvement_mensuel, type: decimal, groupe: FLUX, libelle: Crédit Janv, description: Montant des crédits en janv., mois: 1, mesure: credit_montant}
+  - {nom: freq_credit_janv, table: copilot.client_360, source: core.mouvement_mensuel, type: entier, groupe: FLUX, libelle: Freq crédit Janv, description: Fréquence des crédits en janv., mois: 1, mesure: credit_freq}
+  - {nom: debit_fev, table: copilot.client_360, source: core.mouvement_mensuel, type: decimal, groupe: FLUX, libelle: Débit Fév, description: Montant des débits en fév., mois: 2, mesure: debit_montant}
+  - {nom: freq_debit_fev, table: copilot.client_360, source: core.mouvement_mensuel, type: entier, groupe: FLUX, libelle: Freq débit Fév, description: Fréquence des débits en fév., mois: 2, mesure: debit_freq}
+  - {nom: credit_fev, table: copilot.client_360, source: core.mouvement_mensuel, type: decimal, groupe: FLUX, libelle: Crédit Fév, description: Montant des crédits en fév., mois: 2, mesure: credit_montant}
+  - {nom: freq_credit_fev, table: copilot.client_360, source: core.mouvement_mensuel, type: entier, groupe: FLUX, libelle: Freq crédit Fév, description: Fréquence des crédits en fév., mois: 2, mesure: credit_freq}
+  - {nom: debit_mars, table: copilot.client_360, source: core.mouvement_mensuel, type: decimal, groupe: FLUX, libelle: Débit Mars, description: Montant des débits en mars., mois: 3, mesure: debit_montant}
+  - {nom: freq_debit_mars, table: copilot.client_360, source: core.mouvement_mensuel, type: entier, groupe: FLUX, libelle: Freq débit Mars, description: Fréquence des débits en mars., mois: 3, mesure: debit_freq}
+  - {nom: credit_mars, table: copilot.client_360, source: core.mouvement_mensuel, type: decimal, groupe: FLUX, libelle: Crédit Mars, description: Montant des crédits en mars., mois: 3, mesure: credit_montant}
+  - {nom: freq_credit_mars, table: copilot.client_360, source: core.mouvement_mensuel, type: entier, groupe: FLUX, libelle: Freq crédit Mars, description: Fréquence des crédits en mars., mois: 3, mesure: credit_freq}

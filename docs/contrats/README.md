@@ -13,6 +13,10 @@ Ces six contrats permettent aux phases P1 à P9 d'avancer en parallèle sans se 
 | Requête sémantique (sortie du LLM) | `semantic/requete.schema.json` | `semantic/exemples/requetes.exemple.json` | P5, P6 |
 | Routes de l'API | `docs/contrats/api.md` | — | P3, P6, P9 |
 
+**Évolution du contrat du catalogue (P1).** Deux champs optionnels ont été ajoutés à une colonne de flux :
+`mois` (1 à 12) et `mesure` (`debit_montant`, `debit_freq`, `credit_montant`, `credit_freq`), pour que la vue
+matérialisée soit générée sans nom de colonne en dur. Aucune phase existante n'est affectée.
+
 **Règle.** Modifier un contrat après P0 impose de :
 1. mettre à jour le schéma, l'exemple et ce tableau dans le même commit ;
 2. faire passer `test_contrats.py` ;

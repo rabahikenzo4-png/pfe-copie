@@ -17,6 +17,22 @@
   (GROUP BY sur 600 000 lignes à chaque requête, défaut P1).
 - Les données restent 100 % synthétiques, graine 42 ; le jeu doit garder le nombre de lignes et les distributions de l'ancien.
 
+## Mise en œuvre (phase P1, 2026-12-18)
+- Scripts : `09_schema_normalise.sql` (structure et droits, écrit à la main), `10_ref_donnees.sql` et `11_client_360.sql`
+  **générés** par `python -m sga.policy.ddl` depuis `sga.synthetic.domains` et `policy/catalogue.yaml` ; un test vérifie que
+  les fichiers commités sont à jour. Plus aucun nombre de colonnes n'est écrit en dur dans le nouveau schéma (I3).
+- **Coexistence** : l'ancien schéma (`dim_clients`, `v_clients_39_vars`) reste en place jusqu'à la phase P6, qui bascule le
+  pipeline puis le supprime. Le générateur charge les deux à partir de la même graine : le nouveau schéma reproduit l'ancien
+  ligne à ligne (testé), à l'exception de la wilaya du client (Q3).
+- `core.mouvement_mensuel` garde les **12 mois** du jeu ; le catalogue n'expose dans la vue que janvier à mars, comme le
+  dictionnaire des données. Les mois suivants servent aux tendances (tableau de bord DIR).
+- `copilot.client_360` (41 colonnes) expose l'âge exact **et** la tranche d'âge, la date d'entrée **et** l'année : le choix
+  de la forme autorisée relève du PDP et du compilateur (P2, P6), pas de la vue.
+  Limite connue : `sga_app_reader` voit donc les quasi-identifiants exacts ; une vue par famille pourra les retirer si P6
+  montre qu'une défense au niveau de la base est préférable.
+- Droits : `sga_app_reader` ne lit que la vue (rien sur `core` ni `ref`) ; `sga_loader` écrit sans lire et ne peut que
+  rafraîchir la vue, par une fonction `SECURITY DEFINER` (`copilot.rafraichir_client_360()`).
+
 ## Questions tranchées (2026-12-18)
 Q3 : wilaya du client le plus souvent égale à celle de l'agence, pas toujours. Q4 : Engagement binaire.
 Q5 : client actif et CSM sans règle de calcul connue, stockés tels quels.

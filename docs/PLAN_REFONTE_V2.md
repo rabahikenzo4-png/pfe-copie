@@ -143,9 +143,14 @@ les tests au vert. Les 6 contrats sont écrits et validés. `docker compose up` 
 - Index unique sur `id_client`, `REFRESH MATERIALIZED VIEW CONCURRENTLY` après chargement.
 - Suppression de `v_clients_39_vars` et de toute référence au nombre 39.
 
-**Critère de fin.** Le chargement complet et le rafraîchissement passent. Les distributions sont comparées à
-l'ancien jeu par un test. Un test vérifie que chaque colonne du catalogue existe dans `information_schema`
-et inversement. `grep -r "39"` ne trouve plus de référence au dictionnaire de 39 variables.
+**Critère de fin.** Le chargement complet et le rafraîchissement passent. Le nouveau schéma reproduit l'ancien jeu
+ligne à ligne (hors wilaya du client). Un test vérifie que chaque colonne du catalogue existe dans la vue et dans ses
+tables sources, et inversement. *Écart au plan initial :* l'ancien schéma et ses 39 variables coexistent avec le
+nouveau jusqu'à P6 ; le contrôle « plus aucune référence au dictionnaire de 39 variables » est donc reporté à la fin
+de P6, et P1 vérifie seulement que **le nouveau schéma** n'en contient aucune.
+
+**Réalisé en P1 :** `policy/catalogue.yaml` (39 colonnes, 8 groupes), `sga.policy` (chargeur et générateur SQL),
+`09`, `10` et `11` dans `infra/postgres/init/`, `sga.synthetic.normalise`, 12 mois de flux en base.
 
 **Questions tranchées le 2026-12-18** (dictionnaire des données) : la wilaya du client est le plus souvent
 celle de son agence, mais pas toujours (Q3, colonne `code_wilaya` à part) ; « Engagement » est binaire (Q4) ;
