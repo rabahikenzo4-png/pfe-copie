@@ -30,9 +30,20 @@
   de la forme autorisée relève du PDP et du compilateur (P2, P6), pas de la vue.
   Limite connue : `sga_app_reader` voit donc les quasi-identifiants exacts ; une vue par famille pourra les retirer si P6
   montre qu'une défense au niveau de la base est préférable.
-- Droits : `sga_app_reader` ne lit que la vue (rien sur `core` ni `ref`) ; `sga_loader` écrit sans lire et ne peut que
+- Droits : (P1) `sga_app_reader` ne lisait que la vue ; **modifié en P6.4**, voir la fin de ce document ; `sga_loader` écrit sans lire et ne peut que
   rafraîchir la vue, par une fonction `SECURITY DEFINER` (`copilot.rafraichir_client_360()`).
 
 ## Questions tranchées (2026-12-18)
 Q3 : wilaya du client le plus souvent égale à celle de l'agence, pas toujours. Q4 : Engagement binaire.
 Q5 : client actif et CSM sans règle de calcul connue, stockés tels quels.
+
+## Modification P6.4 (2026-12-18) : le compilateur lit `core` et `ref`
+Décision de l'utilisateur : le compilateur SQL de la couche sémantique écrit de vraies jointures sur `core.*` et `ref.*`
+(chemins fournis par Neo4j), et non plus une lecture de la vue `copilot.client_360`. `14_lecture_semantique.sql` accorde donc
+`USAGE` sur `core` et `ref`, et `SELECT` sur `core.client`, `core.client_produit`, `core.client_score`, `core.mouvement_mensuel`
+et sur les tables `ref.*`, à **deux rôles** : `sga_app_reader` (le résultat) et `sga_inference` (les groupes de l'anti-inférence,
+qui doivent être découpés comme le résultat). **`core.client_identite` (le radical) n'est accordée à aucun des deux** ; aucun
+droit d'écriture. La vue `client_360` reste pour les tableaux de bord (P9).
+Conséquences assumées : les deux rôles voient les quasi-identifiants exacts (âge, date d'entrée) et les 12 mois de mouvements ;
+c'est le PDP, la validation et le compilateur qui restreignent ce qui est demandé (le groupe FLUX gouverne l'accès aux mois).
+Une vue par famille reste possible si une défense au niveau de la base est préférée.

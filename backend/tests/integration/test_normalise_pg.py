@@ -182,10 +182,16 @@ def test_contraintes_du_schema(pg, sql, erreur):
 
 
 # --- Droits ------------------------------------------------------------
-def test_le_lecteur_ne_lit_que_la_vue_materialisee(pg):
+def test_le_lecteur_lit_la_vue_et_les_tables_du_modele_mais_jamais_le_radical(pg):
+    """P6.4 : le compilateur lit core.* et ref.* ; core.client_identite reste fermé (ADR 0014)."""
     assert len(en_tant_que(pg, "sga_app_reader", "SELECT 1 FROM copilot.client_360")) == N
-    for table in ("core.client", "core.client_identite", "core.client_score", "ref.wilaya"):
-        refuse(pg, "sga_app_reader", f"SELECT * FROM {table}")
+    for table in ("core.client", "core.client_score", "ref.wilaya", "core.mouvement_mensuel"):
+        assert en_tant_que(pg, "sga_app_reader", f"SELECT 1 FROM {table} LIMIT 1")
+    refuse(pg, "sga_app_reader", "SELECT * FROM core.client_identite")
+    refuse(pg, "sga_app_reader", "SELECT radical FROM core.client_identite")
+    for role in ("sga_app_reader", "sga_inference"):
+        refuse(pg, role, "INSERT INTO ref.wilaya VALUES (999, 'x')")
+        refuse(pg, role, "UPDATE core.client SET age = 30")
 
 
 def test_le_chargeur_ecrit_sans_lire_et_rafraichit_sans_acceder(pg):

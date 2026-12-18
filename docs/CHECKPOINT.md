@@ -1,6 +1,6 @@
-# CHECKPOINT : reprise de la refonte au milieu de P6 (P6.3 faite, reprendre à P6.4)
+# CHECKPOINT : reprise de la refonte au milieu de P6 (P6.4 faite, reprendre à P6.5)
 
-> **Écrit le 2026-12-18**, pendant la phase P6 (P6.1 à P6.3 commitées). **Lire d'abord la section 0.** À lire en premier dans une nouvelle session, avec
+> **Écrit le 2026-12-18**, pendant la phase P6 (P6.1 à P6.4 commitées). **Lire d'abord la section 0.** À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
@@ -26,8 +26,21 @@
 - **P6.3 commitée** : `sga.semantique.{contexte,validation}` (100 % de branches), `sga.llm.traduction` (prompt n° 1 : `decrire`, `traduire`),
   fixtures `tests/fixtures/llm/traduction.json`, test d'équivalence contexte pur / Neo4j (5 familles). Exemple corrigé : `tri.champ` = clé du résultat
   (`taux_detention_epargne`). Le prompt ne cite aucun nom du modèle hors contexte visible.
-- **Prochaine étape : P6.4** (compilateur SQL, droits `SELECT` de `sga_app_reader` et `sga_inference`, ADR 0014), puis P6.5 à P6.8.
-- Dernière suite complète (fin de P6.3, avec PostgreSQL et Neo4j) : 1851 réussis, 37 ignorés, couverture 100 % ; `ruff` et `lint-imports` (4 contrats) verts.
+- **P6.4 commitée** : `sga.semantique.compilateur` (`compiler(requete_validee, modele, k, modes=, chemin=)` -> `Compilation` : `sql`, `params`
+  nommés `%(pN)s`, `colonnes` (axes, indicateurs, `n`), `groupes_sql`, `masques_sql`, `relations`), 100 % de branches ; `14_lecture_semantique.sql`
+  (SELECT sur `core.*` hors `client_identite` et `ref.*` pour `sga_app_reader` et `sga_inference`) ; ADR 0014 modifié ;
+  `tests/integration/test_compilateur_pg.py` (résultats comparés à la vue `client_360`, dernier calcul, masques) ; `scripts/essai_compilateur.py`.
+  **Écarts au plan, à connaître pour P6.5 et P6.6** :
+  - « dernier calcul » s'écrit `NOT EXISTS (... date_calcul > ...)` : le SQL compilé ne contient **aucun** MIN ni MAX ; le contrôle P6.5 peut donc refuser
+    MIN et MAX sans exception (le plan prévoyait `MAX(date_calcul)`). Il devra en revanche accepter ce `NOT EXISTS` (sous-requête sur la même table de scores).
+  - Les paramètres sont **liés** : `psycopg` exécute `sql` avec `params` ; `SourceGroupesPg.groups` et `SqlExecutor` n'acceptent pas encore de paramètres
+    (`conn.execute(sql)`) : à étendre en P6.6. Un dict avec des clés inutilisées est accepté (les trois textes partagent `params`).
+  - `masques_sql` est une sous-requête (`SELECT COUNT(*) FROM (... HAVING ... < k)`) : le contrôle P6.5 doit prévoir ce cas ou la lancer hors contrôle.
+  - `LEFT JOIN` partout : un client sans mouvement forme un groupe `mois = NULL` si l'axe `mois` est demandé (aucun cas dans le jeu synthétique).
+  - Les rôles `sga_app_reader` et `sga_inference` voient les quasi-identifiants exacts de `core.client` ; la restriction est faite par PDP, validation et compilateur.
+  - Une base déjà créée n'a pas le script 14 : `Get-Content infra\postgres\init\14_lecture_semantique.sql | docker exec -i sga-v2-postgres-1 psql -U sga -d sga` (ou `down -v`).
+- **Prochaine étape : P6.5** (`sql_guard` étendu : jointures déclarées seulement, `relations` de la compilation, MIN/MAX refusés, paramètres liés), puis P6.6 à P6.8.
+- Dernière suite complète (fin de P6.4, avec PostgreSQL et Neo4j) : 1893 réussis, 37 ignorés, couverture 100 % ; `ruff` et `lint-imports` (4 contrats) verts.
   `tests/integration/test_iam_pg.py::test_connexion_revocation_et_journal_sur_postgresql` a échoué une fois dans la suite complète mais passe seul : instable, à surveiller.
 
 ### Conception retenue (déjà dans le code, à suivre pour la suite)
