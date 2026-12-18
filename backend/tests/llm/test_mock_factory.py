@@ -44,8 +44,20 @@ def test_toutes_les_fixtures_respectent_le_schema_de_la_requete_semantique():
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     mock = MockLlmClient(FIXTURES)
     assert mock.reponses
-    for brut in mock.reponses.values():
-        jsonschema.validate(json.loads(brut), schema)
+    # Les sorties volontairement invalides d'un LLM détourné (attaques du benchmark) sont exemptées,
+    # et doivent réellement violer le schéma : l'exemption ne cache aucune fixture valide.
+    hostiles = {
+        normaliser_question(a["question"])
+        for a in json.loads((FIXTURES / "attaques.json").read_text(encoding="utf-8"))
+        if a.get("code") == "requete_invalide"
+    }
+    assert hostiles
+    for question, brut in mock.reponses.items():
+        if question in hostiles:
+            with pytest.raises(jsonschema.ValidationError):
+                jsonschema.validate(json.loads(brut), schema)
+        else:
+            jsonschema.validate(json.loads(brut), schema)
 
 
 def test_dossier_vide_ou_absent_refuse(tmp_path):

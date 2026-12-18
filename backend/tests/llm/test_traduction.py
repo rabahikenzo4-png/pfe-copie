@@ -82,7 +82,11 @@ def test_toutes_les_fixtures_respectent_le_schema():
     schema = schema_requete()
     for fichier in FIXTURES.glob("*.json"):
         for entree in json.loads(fichier.read_text(encoding="utf-8")):
-            jsonschema.validate(entree["requete"], schema)
+            if entree.get("code") == "requete_invalide":  # sortie hostile voulue (attaques)
+                with pytest.raises(jsonschema.ValidationError):
+                    jsonschema.validate(entree["requete"], schema)
+            else:
+                jsonschema.validate(entree["requete"], schema)
 
 
 def test_exemple_valide_pour_dir(contexte, modele):

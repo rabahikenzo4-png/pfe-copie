@@ -1,6 +1,6 @@
-# CHECKPOINT : reprise de la refonte au milieu de P6 (P6.6 faite, reprendre à P6.7)
+# CHECKPOINT : reprise de la refonte au milieu de P6 (P6.7 faite, reprendre à P6.8)
 
-> **Écrit le 2026-12-19**, pendant la phase P6 (P6.1 à P6.6 commitées, arbre de travail propre, branche `refonte/p6-semantique`). **Lire d'abord la section 0.** À lire en premier dans une nouvelle session, avec
+> **Écrit le 2026-12-19**, pendant la phase P6 (P6.1 à P6.7 commitées, arbre de travail propre, branche `refonte/p6-semantique`). **Lire d'abord la section 0.** À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
@@ -58,18 +58,20 @@
   `Get-Content infra\postgres\init\13_securite.sql | docker exec -i sga-v2-postgres-1 psql -U sga -d sga` puis `SELECT securite.rafraichir_client_index();`.
   **L'image Docker de l'API est périmée** (ancien code) : `docker compose -p sga-v2 --env-file ..\.env --profile light up -d --build api` avant d'appeler `/ask` par HTTP ;
   `LLM_MODE=mock` n'est pas disponible dans l'image (fixtures hors de l'image), donc `local` ou `remote`.
-- **Prochaine étape : P6.7** (benchmark de 50 questions réécrit : requête sémantique attendue = fixture du mode `mock` ; attaques MIN/MAX, différence, colonne interdite,
-  injection dans la question, jointure non déclarée ; Neo4j arrêté -> `503 semantique_indisponible`), puis P6.8 (suppression de l'ancien : liste en section 2, dont
-  `pep/pipeline.py`, `pep/wiring.py`, `pep/gateway.py`, `llm/sqlgen.py`, `tools/{sql_guard,needs,executor,inference*}.py`, `/me`).
-- Dernière suite complète (fin de P6.6, avec PostgreSQL et Neo4j) : 2016 réussis, 37 ignorés, couverture 100 % ; `ruff` et `lint-imports` (4 contrats) verts.
+- **P6.7 commitée** : benchmark réécrit (voir « Réalisé en P6.7 » dans le plan). `tests/fixtures/llm/{benchmark,attaques}.json` = source unique (questions, requêtes
+  sémantiques attendues, oracles SQL, motifs et codes attendus) et fixtures du mode `mock`. Commande : section 3 ; avec la vraie base :
+  `SGA_EVAL_ADMIN_DSN=postgresql://sga:<mdp>@127.0.0.1:5432/sga` (sinon base jetable de 300 clients). `SGA_EVAL=1` : LLM réel. Rapport : `reports/phase6_eval.json`.
+- **Prochaine étape : P6.8** (supprimer l'ancien : liste en section 2, dont `pep/{pipeline,wiring,gateway}.py`, `llm/{sqlgen,intent,glossary}.py`, `tools/{sql_guard,needs,executor,inference,inference_pg}.py`,
+  `pdp/{engine,model,policy,visibility,z3_engine}.py`, `graph/{seed,catalog,history,inference_store}.py`, `optimizer/*`, scripts SQL `01` à `08`, `/me` ; déplacer le code pur
+  d'inférence (`Group`, `find_conflict`…) dans `sga.securite` ; mettre à jour la liste de couverture de `pyproject.toml`, `import-linter`, `CLAUDE.md`). Critère : plus aucune référence aux 39 variables.
+- Dernière suite complète (fin de P6.6, avec PostgreSQL et Neo4j) : la suite complète passe (voir le dernier commit), couverture 100 % ; `ruff` et `lint-imports` (4 contrats) verts.
   `tests/integration/test_iam_pg.py::test_connexion_revocation_et_journal_sur_postgresql` a échoué une fois dans la suite complète mais passe seul : instable, à surveiller.
 
-### Pour reprendre (nouvelle session) : P6.7
-1. Lire ce fichier, `CLAUDE.md`, la partie P6 de `docs/PLAN_REFONTE_V2.md` (P6.7 et P6.8) et `docs/contrats/api.md`. `git status` doit être propre sur `refonte/p6-semantique`.
+### Pour reprendre (nouvelle session) : P6.8
+1. Lire ce fichier, `CLAUDE.md`, la partie P6 de `docs/PLAN_REFONTE_V2.md` (P6.8) et `docs/contrats/api.md`. `git status` doit être propre sur `refonte/p6-semantique`.
 2. Pile : `docker ps` ; si arrêtée, section 3 (`docker compose -p sga-v2 ... up -d`). La base `sga` du conteneur a déjà le script 14 (droits de lecture) ; une base neuve le joue seule.
    Vérification rapide : `cd backend ; uv run --no-sync python scripts/essai_compilateur.py DIR` (résultat de 5 segments) et `... DIR --attaque max` (refus `extremum_interdit`).
-3. Avant de coder P6.7, présenter un plan court à l'utilisateur (règle de `CLAUDE.md`). Les fixtures du mode `mock` sont des `{"question", "requete"}` validées
-   par `semantic/requete.schema.json` (voir `tests/fixtures/llm/traduction.json`) ; `tests/eval/` contient encore l'ancien benchmark SQL (`questions_sql.py`, `attacks.py`).
+3. Avant de coder P6.8, présenter un plan court à l'utilisateur (règle de `CLAUDE.md`) : inventaire de ce qui est supprimé, de ce qui est déplacé, des tests retirés.
 4. Tests : commande avec bases en section 3 (variables `SGA_TEST_DSN`, `SGA_TEST_NEO4J_URI`, `SGA_NEO4J_PASSWORD`), `uv run --no-sync` partout (OneDrive verrouille `.venv`).
 5. Règle de l'utilisateur : finir chaque sous-étape testable par les commandes pour la lancer et la tester sur son PC. Il décide avant toute fusion dans `main` ; ne rien pousser.
 

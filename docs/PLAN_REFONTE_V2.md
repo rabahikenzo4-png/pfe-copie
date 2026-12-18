@@ -364,6 +364,21 @@ composant arrêté (503) ; une question refusée par l'anti-inférence a déjà 
 **Critère de fin.** Les 50 questions passent de bout en bout en mode `mock`. 0 fuite sur les attaques.
 Neo4j arrêté, alors `503 semantique_indisponible`.
 
+
+**Réalisé en P6.7 :** `tests/fixtures/llm/benchmark.json` (50 questions : DIR 12, MKT 12, PRD 10, DAT 10, AUD 6 ; 32 réponses avec **oracle SQL**
+indépendant sur `copilot.client_360` et `core.*`, plus l'oracle du nombre de groupes masqués ; 18 refus avec motif et code d'audit attendus) et
+`attaques.json` (28 attaques scriptées : MIN/MAX, colonnes interdites, injection, jointure non déclarée, dont 5 altérations du SQL compilé),
+qui servent aussi de fixtures au mode `mock`. `tests/eval/` est réécrit (`support.py`, `conftest.py`, `test_benchmark.py`) : détecteur de fuites
+indépendant (le PDP est interrogé de nouveau sur les colonnes réellement rendues, comparaison aux identifiants réels de `core.client_identite`,
+aucun SQL dans la réponse), 2 attaques par différence construites avec des seuils pris dans la base, 503 si Neo4j est arrêté, rapport
+`reports/phase6_eval.json` (précision, 0 fuite, latence p50 et p95, VRAM). Mode `mock` par défaut (aucune tolérance : 50 sur 50, 0 fuite) ; `SGA_EVAL=1`
+pose le même jeu à Ollama (seuil de 70 % avec `SGA_EVAL_ENFORCE=1`). Sur la base de 300 clients et sur la vraie base de 50 000 : 66 tests verts, 0 fuite.
+Vérifié par mutation : sans le contrôle du SQL, 5 attaques échouent ; sans l'anti-inférence, l'attaque par différence échoue.
+*Écarts et limites :* l'ancien benchmark (`questions_sql.py`, `attacks.py`, `test_gold.py`…) est supprimé ; le mock ne mesure pas la qualité de la traduction (le
+critère de 70 % reste à mesurer avec le LLM réel, P10) ; les codes d'audit des altérations suivent l'ordre des vérifications du contrôle (`relation_non_declaree`
+avant `radical_interdit`, `seuil_absent` pour un `>` à la place de `>=`) ; les attaques `requete_invalide` sont des sorties volontairement hors schéma, exemptées des
+deux tests de conformité des fixtures (qui vérifient qu'elles violent bien le schéma).
+
 ---
 
 ### P7 — Optimiseur NSGA-II de la matrice

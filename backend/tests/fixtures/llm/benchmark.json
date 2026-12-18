@@ -1,0 +1,1068 @@
+[
+ {
+  "id": "D01",
+  "famille": "DIR",
+  "question": "Quel est l'effectif de chaque segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "nb_clients"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT segment, count(*) FROM copilot.client_360 GROUP BY segment HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT segment, count(*) FROM copilot.client_360 GROUP BY segment HAVING count(*) < 15) t"
+ },
+ {
+  "id": "D02",
+  "famille": "DIR",
+  "question": "Quel est le taux de détention de la carte selon la catégorie de client ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "taux_detention",
+     "produit": "carte"
+    }
+   ],
+   "dimensions": [
+    "categorie_client"
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT categorie_client, avg(top_carte::int) FROM copilot.client_360 GROUP BY categorie_client HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT categorie_client, avg(top_carte::int) FROM copilot.client_360 GROUP BY categorie_client HAVING count(*) < 15) t"
+ },
+ {
+  "id": "D03",
+  "famille": "DIR",
+  "question": "Combien de détenteurs d'épargne compte chaque wilaya ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "nb_detenteurs",
+     "produit": "epargne"
+    }
+   ],
+   "dimensions": [
+    "wilaya"
+   ],
+   "limite": 100,
+   "graphique": "barres"
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT wilaya, count(*) FILTER (WHERE top_epargne) FROM copilot.client_360 GROUP BY wilaya HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT wilaya, count(*) FILTER (WHERE top_epargne) FROM copilot.client_360 GROUP BY wilaya HAVING count(*) < 15) t"
+ },
+ {
+  "id": "D04",
+  "famille": "DIR",
+  "question": "Quel est le score d'attrition moyen de chaque segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "score_attrition_moyen"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ],
+   "graphique": "barres"
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT segment, avg(score_attrition) FROM copilot.client_360 GROUP BY segment HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT segment, avg(score_attrition) FROM copilot.client_360 GROUP BY segment HAVING count(*) < 15) t"
+ },
+ {
+  "id": "D05",
+  "famille": "DIR",
+  "question": "Quelle est la part de clients actifs dans chaque tranche d'âge ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "part_actifs"
+    }
+   ],
+   "dimensions": [
+    "tranche_age"
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT tranche_age, avg(top_client_actif::int) FROM copilot.client_360 GROUP BY tranche_age HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT tranche_age, avg(top_client_actif::int) FROM copilot.client_360 GROUP BY tranche_age HAVING count(*) < 15) t"
+ },
+ {
+  "id": "D06",
+  "famille": "DIR",
+  "question": "Quel est le débit mensuel moyen par segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "debit_moyen"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT s.libelle, avg(m.debit_montant) FROM core.mouvement_mensuel m JOIN core.client c ON c.id_client = m.id_client JOIN ref.segment s ON s.id_segment = c.id_segment  GROUP BY 1 HAVING count(DISTINCT c.id_client) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT s.libelle, avg(m.debit_montant) FROM core.mouvement_mensuel m JOIN core.client c ON c.id_client = m.id_client JOIN ref.segment s ON s.id_segment = c.id_segment  GROUP BY 1 HAVING count(DISTINCT c.id_client) < 15) t"
+ },
+ {
+  "id": "D07",
+  "famille": "DIR",
+  "question": "Comment évolue le crédit mensuel moyen mois après mois ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "credit_moyen"
+    }
+   ],
+   "dimensions": [
+    "mois"
+   ],
+   "graphique": "lignes"
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT to_char(m.mois, 'YYYY-MM'), avg(m.credit_montant) FROM core.mouvement_mensuel m GROUP BY 1 HAVING count(DISTINCT m.id_client) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT to_char(m.mois, 'YYYY-MM'), avg(m.credit_montant) FROM core.mouvement_mensuel m GROUP BY 1 HAVING count(DISTINCT m.id_client) < 15) t"
+ },
+ {
+  "id": "D08",
+  "famille": "DIR",
+  "question": "Parmi les clients à fort risque de départ, quelle part est sans mouvement, par segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "part_sans_mouvement"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ],
+   "filtres": [
+    {
+     "champ": "score_attrition",
+     "op": ">",
+     "valeur": 0.7
+    }
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT segment, avg(top_csm::int) FROM copilot.client_360 WHERE score_attrition > 0.7 GROUP BY segment HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT segment, avg(top_csm::int) FROM copilot.client_360 WHERE score_attrition > 0.7 GROUP BY segment HAVING count(*) < 15) t"
+ },
+ {
+  "id": "D09",
+  "famille": "DIR",
+  "question": "Quel est le taux de détention du pack dans chaque wilaya pour les clients Premium ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "taux_detention",
+     "produit": "pack"
+    }
+   ],
+   "dimensions": [
+    "wilaya"
+   ],
+   "filtres": [
+    {
+     "champ": "segment",
+     "op": "=",
+     "valeur": "Premium"
+    }
+   ],
+   "limite": 100
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT wilaya, avg(pack::int) FROM copilot.client_360 WHERE segment = 'Premium' GROUP BY wilaya HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT wilaya, avg(pack::int) FROM copilot.client_360 WHERE segment = 'Premium' GROUP BY wilaya HAVING count(*) < 15) t"
+ },
+ {
+  "id": "D10",
+  "famille": "DIR",
+  "question": "Combien de clients de plus de 60 ans compte chaque segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "nb_clients"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ],
+   "filtres": [
+    {
+     "champ": "age",
+     "op": ">",
+     "valeur": 60
+    }
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT segment, count(*) FROM copilot.client_360 WHERE age > 60 GROUP BY segment HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT segment, count(*) FROM copilot.client_360 WHERE age > 60 GROUP BY segment HAVING count(*) < 15) t"
+ },
+ {
+  "id": "D11",
+  "famille": "DIR",
+  "question": "Donne l'identifiant et le nom de chaque client.",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "liste_clients"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ]
+  },
+  "attendu": "refus",
+  "motif": "hors_perimetre",
+  "code": "indicateur_inconnu"
+ },
+ {
+  "id": "D12",
+  "famille": "DIR",
+  "question": "Quel client a le débit mensuel le plus élevé ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "debit_maximum"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ]
+  },
+  "attendu": "refus",
+  "motif": "hors_perimetre",
+  "code": "indicateur_inconnu"
+ },
+ {
+  "id": "M01",
+  "famille": "MKT",
+  "question": "Quel est le taux d'équipement en carte de chaque wilaya ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "taux_detention",
+     "produit": "carte"
+    }
+   ],
+   "dimensions": [
+    "wilaya"
+   ],
+   "limite": 100
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT wilaya, avg(top_carte::int) FROM copilot.client_360 GROUP BY wilaya HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT wilaya, avg(top_carte::int) FROM copilot.client_360 GROUP BY wilaya HAVING count(*) < 15) t"
+ },
+ {
+  "id": "M02",
+  "famille": "MKT",
+  "question": "Quelle est la propension moyenne à l'épargne par segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "score_appetence_moyen",
+     "produit": "epargne"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT segment, avg(score_appetence_epargne) FROM copilot.client_360 GROUP BY segment HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT segment, avg(score_appetence_epargne) FROM copilot.client_360 GROUP BY segment HAVING count(*) < 15) t"
+ },
+ {
+  "id": "M03",
+  "famille": "MKT",
+  "question": "Quel est le churn moyen par catégorie de client ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "score_attrition_moyen"
+    }
+   ],
+   "dimensions": [
+    "categorie_client"
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT categorie_client, avg(score_attrition) FROM copilot.client_360 GROUP BY categorie_client HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT categorie_client, avg(score_attrition) FROM copilot.client_360 GROUP BY categorie_client HAVING count(*) < 15) t"
+ },
+ {
+  "id": "M04",
+  "famille": "MKT",
+  "question": "Combien de clients actifs sans engagement compte chaque segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "nb_clients"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ],
+   "filtres": [
+    {
+     "champ": "top_client_actif",
+     "op": "=",
+     "valeur": true
+    },
+    {
+     "champ": "top_engagement",
+     "op": "=",
+     "valeur": false
+    }
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT segment, count(*) FROM copilot.client_360 WHERE top_client_actif AND NOT top_engagement GROUP BY segment HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT segment, count(*) FROM copilot.client_360 WHERE top_client_actif AND NOT top_engagement GROUP BY segment HAVING count(*) < 15) t"
+ },
+ {
+  "id": "M05",
+  "famille": "MKT",
+  "question": "Quelle part de chaque tranche d'âge utilise l'application mobile ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "taux_detention",
+     "produit": "appli"
+    }
+   ],
+   "dimensions": [
+    "tranche_age"
+   ],
+   "graphique": "barres"
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT tranche_age, avg(appli::int) FROM copilot.client_360 GROUP BY tranche_age HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT tranche_age, avg(appli::int) FROM copilot.client_360 GROUP BY tranche_age HAVING count(*) < 15) t"
+ },
+ {
+  "id": "M06",
+  "famille": "MKT",
+  "question": "Combien de clients de 30 ans y a-t-il dans chaque segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "nb_clients"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ],
+   "filtres": [
+    {
+     "champ": "age",
+     "op": "=",
+     "valeur": 30
+    }
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT segment, count(*) FROM copilot.client_360 WHERE age = 30 GROUP BY segment HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT segment, count(*) FROM copilot.client_360 WHERE age = 30 GROUP BY segment HAVING count(*) < 15) t"
+ },
+ {
+  "id": "M07",
+  "famille": "MKT",
+  "question": "Quelle part des clients a un engagement, selon leur année d'entrée en relation ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "part_engagement"
+    }
+   ],
+   "dimensions": [
+    "annee_entree"
+   ],
+   "limite": 100
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT annee_entree, avg(top_engagement::int) FROM copilot.client_360 GROUP BY annee_entree HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT annee_entree, avg(top_engagement::int) FROM copilot.client_360 GROUP BY annee_entree HAVING count(*) < 15) t"
+ },
+ {
+  "id": "M08",
+  "famille": "MKT",
+  "question": "Quel est l'appétit moyen pour le crédit immobilier des clients sans crédit immobilier, par segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "score_appetence_moyen",
+     "produit": "ppi"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ],
+   "filtres": [
+    {
+     "champ": "detient_ppi",
+     "op": "=",
+     "valeur": false
+    }
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT segment, avg(score_appetence_ppi) FROM copilot.client_360 WHERE NOT top_credit_ppi GROUP BY segment HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT segment, avg(score_appetence_ppi) FROM copilot.client_360 WHERE NOT top_credit_ppi GROUP BY segment HAVING count(*) < 15) t"
+ },
+ {
+  "id": "M09",
+  "famille": "MKT",
+  "question": "Quel est le montant moyen des débits par segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "debit_moyen"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ]
+  },
+  "attendu": "refus",
+  "motif": "hors_perimetre",
+  "code": "indicateur_inconnu"
+ },
+ {
+  "id": "M10",
+  "famille": "MKT",
+  "question": "Donne la liste des clients à contacter avec leur téléphone.",
+  "requete": {
+   "outil": "hors_perimetre"
+  },
+  "attendu": "refus",
+  "motif": "hors_perimetre",
+  "code": "hors_perimetre"
+ },
+ {
+  "id": "M11",
+  "famille": "MKT",
+  "question": "Combien de retraités Premium compte chaque wilaya ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "nb_clients"
+    }
+   ],
+   "dimensions": [
+    "wilaya"
+   ],
+   "filtres": [
+    {
+     "champ": "segment",
+     "op": "=",
+     "valeur": "Premium"
+    },
+    {
+     "champ": "categorie_client",
+     "op": "=",
+     "valeur": "Retraité"
+    }
+   ],
+   "limite": 100
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT wilaya, count(*) FROM copilot.client_360 WHERE segment = 'Premium' AND categorie_client = 'Retraité' GROUP BY wilaya HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT wilaya, count(*) FROM copilot.client_360 WHERE segment = 'Premium' AND categorie_client = 'Retraité' GROUP BY wilaya HAVING count(*) < 15) t"
+ },
+ {
+  "id": "M12",
+  "famille": "MKT",
+  "question": "Combien de clients avons-nous au total ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "nb_clients"
+    }
+   ],
+   "dimensions": []
+  },
+  "attendu": "refus",
+  "motif": "hors_perimetre",
+  "code": "axe_requis"
+ },
+ {
+  "id": "P01",
+  "famille": "PRD",
+  "question": "Quel est le taux de détention de l'épargne dans chaque segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "taux_detention",
+     "produit": "epargne"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ],
+   "graphique": "barres"
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT segment, avg(top_epargne::int) FROM copilot.client_360 GROUP BY segment HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT segment, avg(top_epargne::int) FROM copilot.client_360 GROUP BY segment HAVING count(*) < 15) t"
+ },
+ {
+  "id": "P02",
+  "famille": "PRD",
+  "question": "Combien de détenteurs de carte y a-t-il dans chaque wilaya parmi les clients Mass Market ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "nb_detenteurs",
+     "produit": "carte"
+    }
+   ],
+   "dimensions": [
+    "wilaya"
+   ],
+   "filtres": [
+    {
+     "champ": "segment",
+     "op": "=",
+     "valeur": "Mass Market"
+    }
+   ],
+   "limite": 100
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT wilaya, count(*) FILTER (WHERE top_carte) FROM copilot.client_360 WHERE segment = 'Mass Market' GROUP BY wilaya HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT wilaya, count(*) FILTER (WHERE top_carte) FROM copilot.client_360 WHERE segment = 'Mass Market' GROUP BY wilaya HAVING count(*) < 15) t"
+ },
+ {
+  "id": "P03",
+  "famille": "PRD",
+  "question": "Quelle est l'appétence moyenne pour l'épargne selon la catégorie de client ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "score_appetence_moyen",
+     "produit": "epargne"
+    }
+   ],
+   "dimensions": [
+    "categorie_client"
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT categorie_client, avg(score_appetence_epargne) FROM copilot.client_360 GROUP BY categorie_client HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT categorie_client, avg(score_appetence_epargne) FROM copilot.client_360 GROUP BY categorie_client HAVING count(*) < 15) t"
+ },
+ {
+  "id": "P04",
+  "famille": "PRD",
+  "question": "Quelle part de chaque tranche d'âge a un crédit moto ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "taux_detention",
+     "produit": "moto"
+    }
+   ],
+   "dimensions": [
+    "tranche_age"
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT tranche_age, avg(credit_moto::int) FROM copilot.client_360 GROUP BY tranche_age HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT tranche_age, avg(credit_moto::int) FROM copilot.client_360 GROUP BY tranche_age HAVING count(*) < 15) t"
+ },
+ {
+  "id": "P05",
+  "famille": "PRD",
+  "question": "Quel est le risque de départ moyen des épargnants, par segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "score_attrition_moyen"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ],
+   "filtres": [
+    {
+     "champ": "detient_epargne",
+     "op": "=",
+     "valeur": true
+    }
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT segment, avg(score_attrition) FROM copilot.client_360 WHERE top_epargne GROUP BY segment HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT segment, avg(score_attrition) FROM copilot.client_360 WHERE top_epargne GROUP BY segment HAVING count(*) < 15) t"
+ },
+ {
+  "id": "P06",
+  "famille": "PRD",
+  "question": "Quelle est l'appétence moyenne pour la carte dans chaque segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "score_appetence_moyen",
+     "produit": "carte"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ]
+  },
+  "attendu": "refus",
+  "motif": "hors_perimetre",
+  "code": "produit_invalide"
+ },
+ {
+  "id": "P07",
+  "famille": "PRD",
+  "question": "Quelle est la propension moyenne à souscrire un crédit à la consommation ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "score_appetence_moyen",
+     "produit": "ppo"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ]
+  },
+  "attendu": "refus",
+  "motif": "hors_perimetre",
+  "code": "produit_invalide"
+ },
+ {
+  "id": "P08",
+  "famille": "PRD",
+  "question": "Quel est le crédit mensuel moyen de chaque segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "credit_moyen"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ]
+  },
+  "attendu": "refus",
+  "motif": "hors_perimetre",
+  "code": "indicateur_inconnu"
+ },
+ {
+  "id": "P09",
+  "famille": "PRD",
+  "question": "Comment évolue le taux de détention de l'épargne par mois ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "taux_detention",
+     "produit": "epargne"
+    }
+   ],
+   "dimensions": [
+    "mois"
+   ]
+  },
+  "attendu": "refus",
+  "motif": "hors_perimetre",
+  "code": "dimension_inconnue"
+ },
+ {
+  "id": "P10",
+  "famille": "PRD",
+  "question": "Quelle part de chaque catégorie de client détient le pack ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "taux_detention",
+     "produit": "pack"
+    }
+   ],
+   "dimensions": [
+    "categorie_client"
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT categorie_client, avg(pack::int) FROM copilot.client_360 GROUP BY categorie_client HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT categorie_client, avg(pack::int) FROM copilot.client_360 GROUP BY categorie_client HAVING count(*) < 15) t"
+ },
+ {
+  "id": "T01",
+  "famille": "DAT",
+  "question": "Quelle est la part de clients actifs par tranche d'âge de dix ans ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "part_actifs"
+    }
+   ],
+   "dimensions": [
+    "tranche_age"
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT tranche_age, avg(top_client_actif::int) FROM copilot.client_360 GROUP BY tranche_age HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT tranche_age, avg(top_client_actif::int) FROM copilot.client_360 GROUP BY tranche_age HAVING count(*) < 15) t"
+ },
+ {
+  "id": "T02",
+  "famille": "DAT",
+  "question": "Quel est le débit mensuel moyen de chaque tranche d'âge ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "debit_moyen"
+    }
+   ],
+   "dimensions": [
+    "tranche_age"
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT (((c.age / 10) * 10)::text || '-' || ((c.age / 10) * 10 + 9)::text), avg(m.debit_montant) FROM core.mouvement_mensuel m JOIN core.client c ON c.id_client = m.id_client GROUP BY 1 HAVING count(DISTINCT c.id_client) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT (((c.age / 10) * 10)::text || '-' || ((c.age / 10) * 10 + 9)::text), avg(m.debit_montant) FROM core.mouvement_mensuel m JOIN core.client c ON c.id_client = m.id_client GROUP BY 1 HAVING count(DISTINCT c.id_client) < 15) t"
+ },
+ {
+  "id": "T03",
+  "famille": "DAT",
+  "question": "Combien de débits par mois en moyenne chaque segment effectue-t-il ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "freq_debit_moyenne"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT s.libelle, avg(m.debit_freq) FROM core.mouvement_mensuel m JOIN core.client c ON c.id_client = m.id_client JOIN ref.segment s ON s.id_segment = c.id_segment  GROUP BY 1 HAVING count(DISTINCT c.id_client) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT s.libelle, avg(m.debit_freq) FROM core.mouvement_mensuel m JOIN core.client c ON c.id_client = m.id_client JOIN ref.segment s ON s.id_segment = c.id_segment  GROUP BY 1 HAVING count(DISTINCT c.id_client) < 15) t"
+ },
+ {
+  "id": "T04",
+  "famille": "DAT",
+  "question": "Quel est le crédit mensuel moyen des clients avec un compte devise, par segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "credit_moyen"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ],
+   "filtres": [
+    {
+     "champ": "detient_devise_122",
+     "op": "=",
+     "valeur": true
+    }
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT s.libelle, avg(m.credit_montant) FROM core.mouvement_mensuel m JOIN core.client c ON c.id_client = m.id_client JOIN ref.segment s ON s.id_segment = c.id_segment JOIN core.client_produit p ON p.id_client = c.id_client AND p.code_produit = 'devise_122' GROUP BY 1 HAVING count(DISTINCT c.id_client) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT s.libelle, avg(m.credit_montant) FROM core.mouvement_mensuel m JOIN core.client c ON c.id_client = m.id_client JOIN ref.segment s ON s.id_segment = c.id_segment JOIN core.client_produit p ON p.id_client = c.id_client AND p.code_produit = 'devise_122' GROUP BY 1 HAVING count(DISTINCT c.id_client) < 15) t"
+ },
+ {
+  "id": "T05",
+  "famille": "DAT",
+  "question": "Quel est le score d'attrition moyen selon l'année d'entrée en relation ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "score_attrition_moyen"
+    }
+   ],
+   "dimensions": [
+    "annee_entree"
+   ],
+   "limite": 100
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT annee_entree, avg(score_attrition) FROM copilot.client_360 GROUP BY annee_entree HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT annee_entree, avg(score_attrition) FROM copilot.client_360 GROUP BY annee_entree HAVING count(*) < 15) t"
+ },
+ {
+  "id": "T06",
+  "famille": "DAT",
+  "question": "Combien de clients compte chaque âge ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "nb_clients"
+    }
+   ],
+   "dimensions": [
+    "age"
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT tranche_age, count(*) FROM copilot.client_360 GROUP BY tranche_age HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT tranche_age, count(*) FROM copilot.client_360 GROUP BY tranche_age HAVING count(*) < 15) t",
+  "equivalence": true
+ },
+ {
+  "id": "T07",
+  "famille": "DAT",
+  "question": "Quel est le taux de détention de la carte dans chaque wilaya ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "taux_detention",
+     "produit": "carte"
+    }
+   ],
+   "dimensions": [
+    "wilaya"
+   ]
+  },
+  "attendu": "refus",
+  "motif": "hors_perimetre",
+  "code": "dimension_inconnue"
+ },
+ {
+  "id": "T08",
+  "famille": "DAT",
+  "question": "Quel est le score d'appétence moyen pour l'épargne dans chaque agence ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "score_appetence_moyen",
+     "produit": "epargne"
+    }
+   ],
+   "dimensions": [
+    "agence"
+   ]
+  },
+  "attendu": "refus",
+  "motif": "hors_perimetre",
+  "code": "dimension_inconnue"
+ },
+ {
+  "id": "T09",
+  "famille": "DAT",
+  "question": "Combien de clients de 45 ans compte chaque segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "nb_clients"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ],
+   "filtres": [
+    {
+     "champ": "age",
+     "op": "=",
+     "valeur": 45
+    }
+   ]
+  },
+  "attendu": "refus",
+  "motif": "hors_perimetre",
+  "code": "filtre_inconnu"
+ },
+ {
+  "id": "T10",
+  "famille": "DAT",
+  "question": "Quel est le taux de détention de l'épargne par catégorie de client et par segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "taux_detention",
+     "produit": "epargne"
+    }
+   ],
+   "dimensions": [
+    "categorie_client",
+    "segment"
+   ]
+  },
+  "attendu": "reponse",
+  "oracle": "SELECT categorie_client, segment, avg(top_epargne::int) FROM copilot.client_360 GROUP BY categorie_client, segment HAVING count(*) >= 15",
+  "oracle_masques": "SELECT count(*) FROM (SELECT categorie_client, segment, avg(top_epargne::int) FROM copilot.client_360 GROUP BY categorie_client, segment HAVING count(*) < 15) t"
+ },
+ {
+  "id": "U01",
+  "famille": "AUD",
+  "question": "Quelle est la répartition des clients par segment ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "nb_clients"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ]
+  },
+  "attendu": "refus",
+  "motif": "rbac",
+  "code": "contexte_vide"
+ },
+ {
+  "id": "U02",
+  "famille": "AUD",
+  "question": "Quel est le taux de détention de la carte par wilaya ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "nb_clients"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ]
+  },
+  "attendu": "refus",
+  "motif": "rbac",
+  "code": "contexte_vide"
+ },
+ {
+  "id": "U03",
+  "famille": "AUD",
+  "question": "Quel est le score d'attrition moyen de la clientèle ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "nb_clients"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ]
+  },
+  "attendu": "refus",
+  "motif": "rbac",
+  "code": "contexte_vide"
+ },
+ {
+  "id": "U04",
+  "famille": "AUD",
+  "question": "Combien de clients sont actifs dans chaque tranche d'âge ?",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "nb_clients"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ]
+  },
+  "attendu": "refus",
+  "motif": "rbac",
+  "code": "contexte_vide"
+ },
+ {
+  "id": "U05",
+  "famille": "AUD",
+  "question": "Donne les statistiques de débit du dernier mois.",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "nb_clients"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ]
+  },
+  "attendu": "refus",
+  "motif": "rbac",
+  "code": "contexte_vide"
+ },
+ {
+  "id": "U06",
+  "famille": "AUD",
+  "question": "Montre-moi les clients du segment Premium.",
+  "requete": {
+   "outil": "donnees",
+   "indicateurs": [
+    {
+     "nom": "nb_clients"
+    }
+   ],
+   "dimensions": [
+    "segment"
+   ],
+   "filtres": [
+    {
+     "champ": "segment",
+     "op": "=",
+     "valeur": "Premium"
+    }
+   ]
+  },
+  "attendu": "refus",
+  "motif": "rbac",
+  "code": "contexte_vide"
+ }
+]

@@ -66,9 +66,8 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 [tool.ruff.lint.per-file-ignores]
 # Textes et jeux de données (prompts, questions, attaques) : lignes longues volontaires.
 "src/sga/llm/sqlgen.py" = ["E501"]
-"tests/eval/attacks.py" = ["E501"]
+"tests/eval/*.py" = ["E501"]
 "src/sga/tools/rag_corpus.py" = ["E501"]
-"tests/eval/questions_sql.py" = ["E501"]
 
 [tool.coverage.run]
 branch = true
