@@ -1,6 +1,6 @@
 # CHECKPOINT : reprise de la refonte au milieu de P6 (P6.5 faite, reprendre à P6.6)
 
-> **Écrit le 2026-12-18**, pendant la phase P6 (P6.1 à P6.5 commitées). **Lire d'abord la section 0.** À lire en premier dans une nouvelle session, avec
+> **Écrit le 2026-12-19**, pendant la phase P6 (P6.1 à P6.5 commitées, arbre de travail propre, branche `refonte/p6-semantique`). **Lire d'abord la section 0.** À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
@@ -16,17 +16,17 @@
 2. **Reportés après P6** : les exports MKT (`/mkt/*`, questions 7 et 12 ouvertes), `/mes-questions`, et la recherche documentaire
    (le RAG dépend de l'ancien PDP ; P8 le recâble). D'ici là, `outil=document` répond `document_indisponible`.
 3. **Un commit par sous-étape** (P6.1 à P6.8) sur la branche `refonte/p6-semantique`, chacun avec la suite verte ; fusion dans `main`
-   à la fin, avec l'accord de l'utilisateur. Le modèle de l'assistant est passé à Opus 5.5 (lignes `Co-Authored-By: Claude Opus 5.5`).
+   à la fin, avec l'accord de l'utilisateur. Les commits se terminent par la ligne `Co-Authored-By` du modèle en cours (Sonnet 5.5 depuis P6.2).
 
 ### État de la branche `refonte/p6-semantique`
 - **P6.1 commitée (`c35335c`)** : `semantic/modele.yaml`, contrat `semantic/modele.schema.json` (+ exemple, `test_contrats.py`, README
   des contrats), chargeur `sga.semantique.modele` (100 % de branches), contrat import-linter `sga.semantique` et `sga.securite` sans LLM,
   `--cov=sga.semantique` ajouté dans `pyproject.toml`.
 - **P6.2 commitée (`8136af8`)** : graphe généré (`sga.graph.semantique`), 12 tests d'intégration + lignes pures.
-- **P6.3 commitée** : `sga.semantique.{contexte,validation}` (100 % de branches), `sga.llm.traduction` (prompt n° 1 : `decrire`, `traduire`),
+- **P6.3 commitée (`c3fe258`)** : `sga.semantique.{contexte,validation}` (100 % de branches), `sga.llm.traduction` (prompt n° 1 : `decrire`, `traduire`),
   fixtures `tests/fixtures/llm/traduction.json`, test d'équivalence contexte pur / Neo4j (5 familles). Exemple corrigé : `tri.champ` = clé du résultat
   (`taux_detention_epargne`). Le prompt ne cite aucun nom du modèle hors contexte visible.
-- **P6.4 commitée** : `sga.semantique.compilateur` (`compiler(requete_validee, modele, k, modes=, chemin=)` -> `Compilation` : `sql`, `params`
+- **P6.4 commitée (`d3058b9`)** : `sga.semantique.compilateur` (`compiler(requete_validee, modele, k, modes=, chemin=)` -> `Compilation` : `sql`, `params`
   nommés `%(pN)s`, `colonnes` (axes, indicateurs, `n`), `groupes_sql`, `masques_sql`, `relations`), 100 % de branches ; `14_lecture_semantique.sql`
   (SELECT sur `core.*` hors `client_identite` et `ref.*` pour `sga_app_reader` et `sga_inference`) ; ADR 0014 modifié ;
   `tests/integration/test_compilateur_pg.py` (résultats comparés à la vue `client_360`, dernier calcul, masques) ; `scripts/essai_compilateur.py`.
@@ -39,7 +39,7 @@
   - `LEFT JOIN` partout : un client sans mouvement forme un groupe `mois = NULL` si l'axe `mois` est demandé (aucun cas dans le jeu synthétique).
   - Les rôles `sga_app_reader` et `sga_inference` voient les quasi-identifiants exacts de `core.client` ; la restriction est faite par PDP, validation et compilateur.
   - Une base déjà créée n'a pas le script 14 : `Get-Content infra\postgres\init\14_lecture_semantique.sql | docker exec -i sga-v2-postgres-1 psql -U sga -d sga` (ou `down -v`).
-- **P6.5 commitée** : `sga.semantique.controle` : `controler(compilation, modele, k, max_lignes=1000)` lève `ControleRefuse(code, detail)`.
+- **P6.5 commitée (`3d86c8d`)** : `sga.semantique.controle` : `controler(compilation, modele, k, max_lignes=1000)` lève `ControleRefuse(code, detail)`.
   Il **relit** le SQL compilé avec sqlglot, indépendamment du compilateur, sur les trois textes. Il impose : une seule instruction SELECT sans commentaire ;
   liste blanche de nœuds ; **aucun MIN ni MAX** ; relations déclarées dans le modèle (+ `securite.client_index` dans `groupes_sql` seulement), jamais `core.client_identite` ;
   jointures déclarées (`LEFT JOIN` sur la clé du modèle, restrictions sur les colonnes déclarées, `NOT EXISTS` du dernier calcul de la forme exacte du compilateur) ;
@@ -56,6 +56,16 @@
 - Dernière suite complète (fin de P6.5, avec PostgreSQL et Neo4j) : 1962 réussis, 37 ignorés, couverture 100 % ; `ruff` et `lint-imports` (4 contrats) verts.
   `tests/integration/test_iam_pg.py::test_connexion_revocation_et_journal_sur_postgresql` a échoué une fois dans la suite complète mais passe seul : instable, à surveiller.
 
+### Pour reprendre (nouvelle session) : P6.6
+1. Lire ce fichier, `CLAUDE.md`, la partie P6 de `docs/PLAN_REFONTE_V2.md` (P6.6 à P6.8) et `docs/contrats/api.md`. `git status` doit être propre sur `refonte/p6-semantique`.
+2. Pile : `docker ps` ; si arrêtée, section 3 (`docker compose -p sga-v2 ... up -d`). La base `sga` du conteneur a déjà le script 14 (droits de lecture) ; une base neuve le joue seule.
+   Vérification rapide : `cd backend ; uv run --no-sync python scripts/essai_compilateur.py DIR` (résultat de 5 segments) et `... DIR --attaque max` (refus `extremum_interdit`).
+3. Avant de coder P6.6, présenter un plan court à l'utilisateur (règle de `CLAUDE.md`), notamment : découpage des étapes, correspondance des codes de refus
+   (`Rejet.motif`, `ErreurCompilation.motif`, `ControleRefuse.code`, verdicts PDP, `inference`) vers le contrat d'API, `current_principal` pour `/ask`,
+   paramètres liés dans `SqlExecutor` et `SourceGroupesPg`, appel de `GardeInference.admettre` après l'audit « requête », `503 semantique_indisponible` si Neo4j est arrêté.
+4. Tests : commande avec bases en section 3 (variables `SGA_TEST_DSN`, `SGA_TEST_NEO4J_URI`, `SGA_NEO4J_PASSWORD`), `uv run --no-sync` partout (OneDrive verrouille `.venv`).
+5. Règle de l'utilisateur : finir chaque sous-étape testable par les commandes pour la lancer et la tester sur son PC. Il décide avant toute fusion dans `main` ; ne rien pousser.
+
 ### Conception retenue (déjà dans le code, à suivre pour la suite)
 - **`modele.yaml`** : chaque *champ* a une table, une expression (`{t}` = alias de sa table), un type, une forme (`exacte` ou
   `generalisee`) et ses **colonnes du catalogue** (`catalogue:` nom, `{groupe}`, `{groupe, produit}` ou `{mesure}`) : **le PDP décide sur
@@ -63,7 +73,7 @@
   de score, `dernier: date_calcul`). Indicateurs = formules relues (`{champ}`, `{id_client}`), jamais de MIN ni MAX.
 - **Contexte visible** (`calculer_contexte`) : un élément est visible si le PDP accorderait ses colonnes dans une requête agrégée
   (sonde `Moteur.decider`, `taille_groupe = k`) et qu'aucune n'est en `GENERALISE` sous forme exacte. Neo4j donne d'abord les candidats
-  (`PEUT_VOIR`) ; le calcul pur sert d'oracle (test d'équivalence à écrire). `nb_clients` (aucune colonne) n'est visible que si un axe l'est.
+  (`PEUT_VOIR`) ; le calcul pur sert d'oracle (test d'équivalence écrit en P6.3, `tests/integration/test_graphe_semantique.py`). `nb_clients` (aucune colonne) n'est visible que si un axe l'est.
 - **Validation** (`valider`) : schéma JSON, puis tout connu **et** visible ; seule substitution : l'équivalence `age -> tranche_age`
   (signalée dans `equivalences`). **Règle de grain** : une seule table 1-N non restreinte (les mouvements) par requête, et alors pas
   d'indicateur « par client » (moyenne d'un champ du client) ; `COUNT(DISTINCT id_client)` reste juste. Sans aucune colonne du catalogue
