@@ -6,22 +6,17 @@ from datetime import timedelta
 
 import psycopg
 import pytest
-from fastapi.testclient import TestClient
 
 from sga.audit.chain import verify_chain
 from sga.audit.store import InMemoryAuditStore
 from sga.iam.models import Role
 from sga.llm.client import LlmError
-from sga.main import app
 from sga.pdp import DEFAULT_POLICY, Access
-from sga.pep.entry import get_verifier
 from sga.pep.gateway import GovernanceGateway
 from sga.pep.pipeline import CopilotPipeline
-from sga.pep.wiring import get_pipeline
 from sga.tools.executor import ExecutionError, OutputBlocked, SqlExecutor
 from sga.tools.sql_guard import GuardedSql
 
-from ..conftest import make_claims, make_token
 from ..pdp.helpers import NOW, ident
 from ..stubs import AlwaysOkDetector
 
@@ -330,35 +325,6 @@ def test_chaine_d_audit_intacte_apres_plusieurs_questions(env):
     make(ScriptedLLM(["age"], sql=None)).ask(ident(PO), "Âge ?")
     assert kinds(audit).count("pdp_decision") == 3  # 1 décision PDP = 1 entrée
     assert verify_chain(audit.entries()).ok
-
-
-# --- API ---
-@pytest.fixture
-def client(env, verifier):
-    make, audit, _ = env
-    sql = (
-        f"SELECT libelle_segment, COUNT(*) AS n, AVG(age) AS m FROM {V} "
-        "GROUP BY libelle_segment"
-    )
-    llm = ScriptedLLM(["libelle_segment", "age"], sql=sql)
-    app.dependency_overrides[get_pipeline] = lambda: make(llm)
-    app.dependency_overrides[get_verifier] = lambda: verifier
-    yield TestClient(app)
-    app.dependency_overrides.clear()
-
-
-def test_endpoint_ask(client, keys):
-    token = make_token(keys.private, make_claims("Analyste_Marketing"))
-    headers = {"Authorization": f"Bearer {token}"}
-    r = client.post("/ask", json={"question": "Combien par segment ?"}, headers=headers)
-    assert r.status_code == 200
-    body = r.json()
-    assert body["status"] == "answered" and body["columns"] == ["libelle_segment", "n", "m"]
-    assert isinstance(body["rows"][0][2], float)  # Decimal sérialisé
-    assert client.post("/ask", json={"question": "x"}).status_code == 401
-    assert client.post("/ask", json={"question": ""}, headers=headers).status_code == 422
-    assert client.post("/ask", json={"question": "x" * 501}, headers=headers).status_code == 422
-    assert client.post("/ask", json={}, headers=headers).status_code == 422
 
 
 def test_politique_par_defaut_inchangee_par_les_tests():

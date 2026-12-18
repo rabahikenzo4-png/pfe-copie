@@ -3,7 +3,8 @@
 Refonte v2 : `creer_app` assemble l'application. Les routes des profils de démonstration n'y sont
 ajoutées que si `demo` est vrai, c'est-à-dire seulement quand `SGA_ENV=dev` et `SGA_DEMO_SELECTOR=1`
 (`mode_demo`). Ailleurs elles n'existent pas : 404, pas seulement masquées.
-`/me` et `/ask` restent sur l'ancien pipeline (rôle, direction, MLS) jusqu'à la phase P6.
+`/ask` passe par le nouveau pipeline (`sga.pep.copilote`, P6.6) ; `/me` reste sur l'ancien jeton
+(rôle, direction, MLS) jusqu'à P6.8.
 """
 
 import os
@@ -22,9 +23,10 @@ from sga.iam.models import Identity
 from sga.llm.client import LlmClient
 from sga.llm.wiring import get_llm
 from sga.pdp.acces.modele import Principal
+from sga.pep.copilote.copilote import Copilote
+from sga.pep.copilote.entree import MAX_QUESTION
+from sga.pep.copilote.wiring import get_copilote
 from sga.pep.entry import current_identity, current_principal
-from sga.pep.pipeline import MAX_QUESTION, CopilotPipeline
-from sga.pep.wiring import get_pipeline
 from sga.securite.garde_ask import GardeAsk, get_garde_ask
 from sga.settings import get_settings
 
@@ -49,7 +51,7 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=MAX_QUESTION)
 
 
-copilot = APIRouter(tags=["copilot (ancien pipeline)"])
+copilot = APIRouter(tags=["copilot"])
 
 
 @copilot.get("/health")
@@ -72,19 +74,17 @@ def me(identity: Annotated[Identity, Depends(current_identity)]) -> dict[str, st
 @copilot.post("/ask")
 def ask(
     body: AskRequest,
-    identity: Annotated[Identity, Depends(current_identity)],
-    pipeline: Annotated[CopilotPipeline, Depends(get_pipeline)],
+    principal: Annotated[Principal, Depends(current_principal)],
+    copilote: Annotated[Copilote, Depends(get_copilote)],
     garde: Annotated[GardeAsk, Depends(get_garde_ask)],
 ) -> dict[str, Any]:
     """Seul point d'entrée du Copilot : l'identité vient du jeton, jamais du corps de requête.
 
     Limite par `sub` (429) puis file d'attente bornée devant le LLM (503), avant tout traitement.
+    Un composant arrêté donne `503 llm_indisponible` ou `503 semantique_indisponible`.
     """
-    with garde.entrer(identity.sub):
-        reponse = pipeline.ask(identity, body.question)
-    if reponse.code == "llm_indisponible":  # contrat : 503 et non 200 (station éteinte, P5)
-        raise ErreurApi(503, "llm_indisponible", reponse.message)
-    return reponse.to_dict()
+    with garde.entrer(principal.sub):
+        return copilote.ask(principal, body.question)
 
 
 @copilot.get("/etat-llm")

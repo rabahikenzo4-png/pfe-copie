@@ -344,6 +344,18 @@ une enveloppe du magasin d'audit (et non dans le code du pipeline, remplacé en 
 - Intégration de P3 (PEP) et P4 (anti-inférence) dans la chaîne.
 - Suppression de `llm/sqlgen.py` et de la relance SQL.
 
+**Réalisé en P6.6 :** paquet `sga.pep.copilote` (`entree`, `semantique`, `decision`, `compilation` qui contient aussi l'étape `controle`,
+`execution` + `lecteur_pg`, `sortie`, orchestrateur `copilote.Copilote`, `wiring.get_copilote`). Ordre : entrée, contexte Neo4j, LLM n° 1,
+validation, PDP (`Moteur.decider`), compilation, contrôle du SQL, **audit « requête »** (`copilote_requete`, donne `audit_seq`),
+`GardeInference.admettre` (paramètres liés), exécution (une transaction en lecture seule, requête et masques), contrôle de sortie
+(`n >= k` par ligne), audit `copilote_resultat`. Refus audités en `copilote_refus` (motif, code, décision PDP) ; blocage anti-inférence en
+`copilote_inference`. `/ask` utilise `current_principal` ; `503 semantique_indisponible` si Neo4j est arrêté, `503 llm_indisponible` si le LLM échoue.
+`GardeInference.admettre` et `SourceGroupesPg.groups` acceptent des `params`. *Écarts au plan :* `controle` n'est pas un module séparé
+(2 fonctions dans `compilation.py`) ; `llm/sqlgen.py`, l'ancien `pipeline.py`, `sql_guard`, `SqlExecutor` et `/me` restent jusqu'à P6.8 ;
+les anciens tests de `/ask` sur l'ancien pipeline (`test_pipeline_pg.py::test_endpoint_ask`) sont supprimés, la route est couverte par
+`tests/integration/test_copilote_pg.py` et `tests/securite/test_garde_ask.py`. *Limites :* l'audit n'enregistre pas les refus de
+composant arrêté (503) ; une question refusée par l'anti-inférence a déjà écrit l'entrée « requête » ; `audit_seq` rendu = entrée « requête ».
+
 **P6.7 — Benchmark réécrit**
 - Les 50 questions de `tests/eval/` réécrites avec leur requête sémantique attendue, qui sert aussi de
   fixture au mode `mock`.

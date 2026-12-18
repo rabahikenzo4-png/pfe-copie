@@ -1,6 +1,6 @@
-# CHECKPOINT : reprise de la refonte au milieu de P6 (P6.5 faite, reprendre à P6.6)
+# CHECKPOINT : reprise de la refonte au milieu de P6 (P6.6 faite, reprendre à P6.7)
 
-> **Écrit le 2026-12-19**, pendant la phase P6 (P6.1 à P6.5 commitées, arbre de travail propre, branche `refonte/p6-semantique`). **Lire d'abord la section 0.** À lire en premier dans une nouvelle session, avec
+> **Écrit le 2026-12-19**, pendant la phase P6 (P6.1 à P6.6 commitées, arbre de travail propre, branche `refonte/p6-semantique`). **Lire d'abord la section 0.** À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
@@ -50,19 +50,26 @@
   `radical_interdit`, `colonne_non_qualifiee`, `jointure_non_declaree`, `structure_invalide`, `seuil_absent`, `seuil_invalide`, `limite_invalide`.
   **Écart au plan** : l'ancien `sql_guard` (SQL écrit par le LLM sur la vue des 39 variables) n'a PAS été étendu : il est supprimé en P6.8. Le contrôle du SQL compilé
   est un module neuf, sans dépendance sur l'ancien. `scripts/essai_compilateur.py --attaque max|identite|seuil|jointure` montre un refus.
-- **Prochaine étape : P6.6** (pipeline découpé : `entree`, `semantique`, `decision`, `compilation`, `controle`, `execution`, `sortie` ; appeler `controler` entre la compilation
-  et l'exécution ; paramètres liés dans `SqlExecutor` et `SourceGroupesPg` ; branchement de `GardeInference.admettre` ; `/ask` sur `current_principal` et `Moteur` ;
-  correspondance des motifs de refus, y compris `ControleRefuse`, vers le contrat `docs/contrats/api.md`), puis P6.7 et P6.8.
-- Dernière suite complète (fin de P6.5, avec PostgreSQL et Neo4j) : 1962 réussis, 37 ignorés, couverture 100 % ; `ruff` et `lint-imports` (4 contrats) verts.
+- **P6.6 commitée** : `sga.pep.copilote.*` (voir « Réalisé en P6.6 » dans `docs/PLAN_REFONTE_V2.md`). `/ask` est sur `current_principal` et le nouveau PDP ;
+  `get_copilote` (`pep/copilote/wiring.py`) assemble modèle, `Moteur`, `GrapheSemantique`, LLM, audit PostgreSQL, `GardeInference` (`SGA_INFERENCE_DSN`) et `LecteurPg`.
+  Événements d'audit : `copilote_requete`, `copilote_resultat`, `copilote_refus`, `copilote_inference`. Réponses : `docs/contrats/api.md` section 4.
+  `scripts/essai_ask.py DIR "Combien de clients par segment ?"` joue le pipeline complet sur la pile Docker (LLM `mock` par défaut, `--llm local` pour Ollama).
+  **Piège rencontré** : la base Docker créée avant P4 n'avait pas le schéma `securite` (script 13) : l'anti-inférence répondait `indisponible`. Réparé à la main :
+  `Get-Content infra\postgres\init\13_securite.sql | docker exec -i sga-v2-postgres-1 psql -U sga -d sga` puis `SELECT securite.rafraichir_client_index();`.
+  **L'image Docker de l'API est périmée** (ancien code) : `docker compose -p sga-v2 --env-file ..\.env --profile light up -d --build api` avant d'appeler `/ask` par HTTP ;
+  `LLM_MODE=mock` n'est pas disponible dans l'image (fixtures hors de l'image), donc `local` ou `remote`.
+- **Prochaine étape : P6.7** (benchmark de 50 questions réécrit : requête sémantique attendue = fixture du mode `mock` ; attaques MIN/MAX, différence, colonne interdite,
+  injection dans la question, jointure non déclarée ; Neo4j arrêté -> `503 semantique_indisponible`), puis P6.8 (suppression de l'ancien : liste en section 2, dont
+  `pep/pipeline.py`, `pep/wiring.py`, `pep/gateway.py`, `llm/sqlgen.py`, `tools/{sql_guard,needs,executor,inference*}.py`, `/me`).
+- Dernière suite complète (fin de P6.6, avec PostgreSQL et Neo4j) : 2016 réussis, 37 ignorés, couverture 100 % ; `ruff` et `lint-imports` (4 contrats) verts.
   `tests/integration/test_iam_pg.py::test_connexion_revocation_et_journal_sur_postgresql` a échoué une fois dans la suite complète mais passe seul : instable, à surveiller.
 
-### Pour reprendre (nouvelle session) : P6.6
-1. Lire ce fichier, `CLAUDE.md`, la partie P6 de `docs/PLAN_REFONTE_V2.md` (P6.6 à P6.8) et `docs/contrats/api.md`. `git status` doit être propre sur `refonte/p6-semantique`.
+### Pour reprendre (nouvelle session) : P6.7
+1. Lire ce fichier, `CLAUDE.md`, la partie P6 de `docs/PLAN_REFONTE_V2.md` (P6.7 et P6.8) et `docs/contrats/api.md`. `git status` doit être propre sur `refonte/p6-semantique`.
 2. Pile : `docker ps` ; si arrêtée, section 3 (`docker compose -p sga-v2 ... up -d`). La base `sga` du conteneur a déjà le script 14 (droits de lecture) ; une base neuve le joue seule.
    Vérification rapide : `cd backend ; uv run --no-sync python scripts/essai_compilateur.py DIR` (résultat de 5 segments) et `... DIR --attaque max` (refus `extremum_interdit`).
-3. Avant de coder P6.6, présenter un plan court à l'utilisateur (règle de `CLAUDE.md`), notamment : découpage des étapes, correspondance des codes de refus
-   (`Rejet.motif`, `ErreurCompilation.motif`, `ControleRefuse.code`, verdicts PDP, `inference`) vers le contrat d'API, `current_principal` pour `/ask`,
-   paramètres liés dans `SqlExecutor` et `SourceGroupesPg`, appel de `GardeInference.admettre` après l'audit « requête », `503 semantique_indisponible` si Neo4j est arrêté.
+3. Avant de coder P6.7, présenter un plan court à l'utilisateur (règle de `CLAUDE.md`). Les fixtures du mode `mock` sont des `{"question", "requete"}` validées
+   par `semantic/requete.schema.json` (voir `tests/fixtures/llm/traduction.json`) ; `tests/eval/` contient encore l'ancien benchmark SQL (`questions_sql.py`, `attacks.py`).
 4. Tests : commande avec bases en section 3 (variables `SGA_TEST_DSN`, `SGA_TEST_NEO4J_URI`, `SGA_NEO4J_PASSWORD`), `uv run --no-sync` partout (OneDrive verrouille `.venv`).
 5. Règle de l'utilisateur : finir chaque sous-étape testable par les commandes pour la lancer et la tester sur son PC. Il décide avant toute fusion dans `main` ; ne rien pousser.
 
@@ -106,7 +113,7 @@
 | **P3** | Authentification interne, comptes `iam.*`, chargeur, API AUD | fait | `aae1354` |
 | **P4** | Anti-inférence transactionnelle, pool de connexions, limite sur `/ask` | fait | `971c198` |
 | **P5** | Client LLM mock/local/remote, embeddings | fait | `65779a1` |
-| **P6** | Couche sémantique et nouveau pipeline | **en cours** sur `refonte/p6-semantique` (voir section 0) | P6.1 : `c35335c` |
+| **P6** | Couche sémantique et nouveau pipeline | **en cours** sur `refonte/p6-semantique` (voir section 0) | P6.1 : `c35335c` ; P6.6 : voir `git log` |
 | P7 | Optimiseur NSGA-II de la matrice | à faire | |
 | P8 | RAG recâblé | à faire | |
 | P9 | Frontend par famille | à faire | |

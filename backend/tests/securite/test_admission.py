@@ -150,3 +150,17 @@ def test_deux_requetes_simultanees_formant_une_attaque_une_seule_passe():
         f.join(10)
     assert sorted(v.ok for v in verdicts.values()) == [False, True]
     assert {v.reason for v in verdicts.values()} == {OK, DIFFERENCE}
+
+
+def test_les_parametres_lies_sont_transmis_a_la_source_sans_toucher_au_texte():
+    recus = []
+
+    class SourceAvecParametres:
+        def groups(self, groups_sql, params=None):
+            recus.append((groups_sql, params))
+            return [make_group(GROUPE)]
+
+    g = GardeInference(SourceAvecParametres(), HistoriqueMemoire(), k=K)
+    assert g.admettre("u1", "SELECT ... %(p0)s", 1, T0, {"p0": 15}).ok
+    assert g.admettre("u2", "SELECT 1", 2, T0).ok  # sans paramètres : appel à un seul argument
+    assert recus == [("SELECT ... %(p0)s", {"p0": 15}), ("SELECT 1", None)]

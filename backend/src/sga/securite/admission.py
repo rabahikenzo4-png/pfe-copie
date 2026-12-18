@@ -21,10 +21,10 @@ avant l'admission (P6 en fixe l'ordre dans le pipeline).
 from __future__ import annotations
 
 import threading
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from datetime import datetime, timedelta
-from typing import Protocol
+from typing import Any, Protocol
 
 from sga.tools.inference import (
     DEFAULT_RETENTION,
@@ -69,11 +69,22 @@ class GardeInference:
         self.source, self.historique, self.k, self.retention = source, historique, k, retention
 
     def admettre(
-        self, sub: str, groups_sql: str, audit_seq: int, now: datetime
+        self,
+        sub: str,
+        groups_sql: str,
+        audit_seq: int,
+        now: datetime,
+        params: Mapping[str, Any] | None = None,
     ) -> InferenceVerdict:
-        """Ne lève jamais : toute panne donne `UNAVAILABLE`, sans rien avoir enregistré."""
+        """Ne lève jamais : toute panne donne `UNAVAILABLE`, sans rien avoir enregistré.
+
+        `params` : paramètres liés de `groups_sql` (SQL compilé, P6.6) ; sans eux, texte seul."""
         try:
-            groups = tuple(self.source.groups(groups_sql))
+            groups = tuple(
+                self.source.groups(groups_sql)
+                if params is None
+                else self.source.groups(groups_sql, params)
+            )
             with self.historique.transaction(sub) as tx:
                 conflict = find_conflict(groups, tx.lus(now - self.retention), self.k)
                 if conflict is not None:

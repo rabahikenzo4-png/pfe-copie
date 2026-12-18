@@ -9,8 +9,8 @@ from sga.auth.erreurs import ErreurApi
 from sga.auth.limite import LimiteDebit
 from sga.llm.wiring import get_llm
 from sga.main import creer_app
-from sga.pep.entry import current_identity, current_principal
-from sga.pep.wiring import get_pipeline
+from sga.pep.copilote.wiring import get_copilote
+from sga.pep.entry import current_principal
 from sga.securite.file_attente import FileAttente
 from sga.securite.garde_ask import GardeAsk, get_garde_ask
 
@@ -58,21 +58,19 @@ def test_un_refus_de_limite_ne_prend_pas_de_place_dans_la_file():
         pass
 
 
-class PipelineFactice:
-    def ask(self, identity, question):
+class CopiloteFactice:
+    def ask(self, principal, question):
         if question == "panne":
-            return SimpleNamespace(code="llm_indisponible", message="Moteur indisponible.")
-        return SimpleNamespace(
-            code="ok", to_dict=lambda: {"sub": identity.sub, "question": question}
-        )
+            raise ErreurApi(503, "llm_indisponible", "Moteur indisponible.")
+        return {"sub": principal.sub, "question": question}
 
 
 @pytest.fixture
 def client():
     app = creer_app()
     garde = GardeAsk(LimiteDebit(2, 60.0), FileAttente(1, 0, 1.0), Horloge())
-    app.dependency_overrides[current_identity] = lambda: SimpleNamespace(sub="u-mkt-01")
-    app.dependency_overrides[get_pipeline] = PipelineFactice
+    app.dependency_overrides[current_principal] = lambda: SimpleNamespace(sub="u-mkt-01")
+    app.dependency_overrides[get_copilote] = CopiloteFactice
     app.dependency_overrides[get_garde_ask] = lambda: garde
     return TestClient(app)
 

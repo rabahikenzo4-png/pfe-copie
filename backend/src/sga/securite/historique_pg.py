@@ -9,9 +9,10 @@ sans conséquence sur la sûreté. Le délai d'attente du verrou est borné (`lo
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import datetime
+from typing import Any
 
 import psycopg
 
@@ -83,11 +84,12 @@ class SourceGroupesPg:
     def __init__(self, dsn: str, *, role: str | None = None, timeout_ms: int = 5000) -> None:
         self.dsn, self.role, self.timeout_ms = dsn, role, timeout_ms
 
-    def groups(self, groups_sql: str) -> list[Group]:
+    def groups(self, groups_sql: str, params: Mapping[str, Any] | None = None) -> list[Group]:
+        """`params` : paramètres liés (`%(pN)s`) du SQL compilé ; jamais de valeur dans le texte."""
         with connexion(self.dsn) as conn, conn.transaction():
             conn.execute("SET TRANSACTION READ ONLY")
             conn.execute(f"SET LOCAL statement_timeout = {int(self.timeout_ms)}")
             if self.role:
                 conn.execute(f"SET LOCAL ROLE {self.role}")
-            lignes = conn.execute(groups_sql).fetchall()
+            lignes = conn.execute(groups_sql, params).fetchall()
         return [make_group(rangs) for (rangs,) in lignes if rangs]

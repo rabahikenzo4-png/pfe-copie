@@ -76,8 +76,12 @@ Réponse `200` :
 }
 ```
 
-`statut` vaut `ok`, `refus` (avec `motif` parmi `rbac`, `abac`, `mls`, `ucon`, `sod`, `k_anonymat`,
-`inference`, `hors_perimetre`, et `explication`) ou `erreur`. Les codes `503 llm_indisponible` et
+`statut` vaut `ok`, `refus` ou `erreur`. Un refus porte `motif` (`rbac`, `abac`, `mls`, `ucon`, `sod`, `k_anonymat`,
+`inference`, `finalite`, `hors_perimetre`), `explication`, `mode_llm` et `audit_seq` :
+`{"statut": "refus", "motif": "mls", "explication": "…", "mode_llm": "mock", "audit_seq": 31}`. Une `erreur` (SQL non compilable,
+non conforme au contrôle, ou lecture impossible) n'a pas de `motif` et ne donne aucun détail interne : le code précis n'est que dans
+l'audit (`copilote_refus`, champ `code`). `k_anonymat` couvre aussi un groupe du résultat sous le seuil (rien n'est rendu).
+`outil=document` est refusé en `hors_perimetre` jusqu'à P8. `audit_seq` est celui de l'entrée « requête » du journal. Les codes `503 llm_indisponible` et
 `503 semantique_indisponible` signalent un composant arrêté.
 
 ## 5. Marketing (P6 et P9)

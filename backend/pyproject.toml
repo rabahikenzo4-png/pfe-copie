@@ -45,6 +45,9 @@ addopts = """-ra --strict-markers --cov=sga.pdp --cov=sga.tools.sql_guard \
 --cov=sga.iam.chargeur --cov=sga.iam.cli \
 --cov=sga.semantique --cov=sga.llm.traduction --cov=sga.llm.mock --cov=sga.llm.factory --cov=sga.audit.contexte \
 --cov=sga.securite.admission --cov=sga.securite.file_attente --cov=sga.securite.garde_ask \
+--cov=sga.pep.copilote.copilote --cov=sga.pep.copilote.entree --cov=sga.pep.copilote.erreurs \
+--cov=sga.pep.copilote.semantique --cov=sga.pep.copilote.decision --cov=sga.pep.copilote.compilation \
+--cov=sga.pep.copilote.execution --cov=sga.pep.copilote.sortie \
 --cov-branch \
 --cov-report=term-missing:skip-covered --cov-fail-under=100"""
 markers = [
