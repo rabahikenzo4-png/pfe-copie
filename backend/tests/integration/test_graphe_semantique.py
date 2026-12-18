@@ -181,3 +181,26 @@ def test_chaque_table_cle_et_expression_existe_dans_postgresql(modele, make_db):
                 if champ.restriction.dernier:
                     colonnes.append(f"t.{champ.restriction.dernier}")
             c.execute(f"SELECT {', '.join(colonnes)} FROM {relation} t LIMIT 0")
+
+
+@pytest.mark.parametrize("famille", ["DIR", "MKT", "PRD", "DAT", "AUD"])
+def test_contexte_neo4j_equivalent_au_calcul_pur(driver, modele, matrice, famille):
+    """Neo4j ne doit ni ajouter ni retirer d'élément visible par rapport au PDP seul."""
+    from datetime import UTC, datetime
+
+    from sga.pdp.acces import Moteur, Principal
+    from sga.semantique.contexte import calculer_contexte
+
+    poste, produit = {
+        "DIR": ("DIR_RETAIL", None), "MKT": ("RESP_CRM", None), "PRD": ("CDP_EPARGNE", "epargne"),
+        "DAT": ("DATA_ANALYST", None), "AUD": ("DPO", None),
+    }[famille]  # fmt: skip
+    moteur = Moteur(matrice, modele.catalogue)
+    qui = Principal(f"u-{famille.lower()}", famille, poste, produit=produit)
+    now = datetime(2026, 12, 18, 12, tzinfo=UTC)
+    graphe = GrapheSemantique(driver)
+    pur = calculer_contexte(modele, moteur, qui, now)
+    avec_graphe = calculer_contexte(
+        modele, moteur, qui, now, candidats=graphe.candidats(famille), synonymes=graphe.synonymes()
+    )
+    assert avec_graphe == pur

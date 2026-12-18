@@ -6,7 +6,7 @@
       "indicateurs": [{"nom": "taux_detention", "produit": "epargne"}],
       "dimensions": ["wilaya", "segment"],
       "filtres": [{"champ": "score_attrition", "op": ">", "valeur": 0.7}],
-      "tri": {"champ": "taux_detention", "sens": "desc"},
+      "tri": {"champ": "taux_detention_epargne", "sens": "desc"},
       "limite": 20,
       "graphique": "barres"
     }

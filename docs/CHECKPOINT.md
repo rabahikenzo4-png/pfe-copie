@@ -1,6 +1,6 @@
-# CHECKPOINT : reprise de la refonte au milieu de P6 (P6.2)
+# CHECKPOINT : reprise de la refonte au milieu de P6 (P6.3 faite, reprendre à P6.4)
 
-> **Écrit le 2026-12-18**, pendant la phase P6 (P6.1 commitée, P6.2 et P6.3 en cours). **Lire d'abord la section 0.** À lire en premier dans une nouvelle session, avec
+> **Écrit le 2026-12-18**, pendant la phase P6 (P6.1 à P6.3 commitées). **Lire d'abord la section 0.** À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
@@ -22,15 +22,13 @@
 - **P6.1 commitée (`c35335c`)** : `semantic/modele.yaml`, contrat `semantic/modele.schema.json` (+ exemple, `test_contrats.py`, README
   des contrats), chargeur `sga.semantique.modele` (100 % de branches), contrat import-linter `sga.semantique` et `sga.securite` sans LLM,
   `--cov=sga.semantique` ajouté dans `pyproject.toml`.
-- **P6.2 écrite, NON commitée** : `backend/src/sga/graph/semantique.py` (projection `lignes()`, `amorcer()`, lectures `GrapheSemantique` :
-  `version`, `candidats(famille)`, `synonymes`, `chemin`, erreur `GrapheIndisponible`), `sga/graph/__main__.py` (`seed` amorce l'ancien
-  **et** le nouveau graphe jusqu'à P6.8), `tests/integration/test_graphe_semantique.py` (**12 tests verts** avec Neo4j et PostgreSQL :
-  `PEUT_VOIR` = matrice, `Poste` = `iam.poste`, chemins Neo4j = oracle Python, tables, clés et expressions présentes dans PostgreSQL).
-  `tests/graph/test_graphe_semantique_lignes.py` a été écrit mais **jamais exécuté** (commande interrompue) : le lancer, puis commiter P6.2.
-- **P6.3 commencée, NON commitée, SANS tests** : `sga/semantique/contexte.py` (contexte visible via une sonde du PDP) et
-  `sga/semantique/validation.py` (validation de la requête du LLM). Tant qu'ils n'ont pas de tests, la couverture tombe sous 100 %
-  (`--cov=sga.semantique`). Reste aussi le prompt du LLM n° 1 (`sga/llm/traduction.py` prévu).
-- Dernière suite complète (avant P6.2) : 1618 réussis sans base ; `ruff` et `lint-imports` (4 contrats) verts.
+- **P6.2 commitée (`8136af8`)** : graphe généré (`sga.graph.semantique`), 12 tests d'intégration + lignes pures.
+- **P6.3 commitée** : `sga.semantique.{contexte,validation}` (100 % de branches), `sga.llm.traduction` (prompt n° 1 : `decrire`, `traduire`),
+  fixtures `tests/fixtures/llm/traduction.json`, test d'équivalence contexte pur / Neo4j (5 familles). Exemple corrigé : `tri.champ` = clé du résultat
+  (`taux_detention_epargne`). Le prompt ne cite aucun nom du modèle hors contexte visible.
+- **Prochaine étape : P6.4** (compilateur SQL, droits `SELECT` de `sga_app_reader` et `sga_inference`, ADR 0014), puis P6.5 à P6.8.
+- Dernière suite complète (fin de P6.3, avec PostgreSQL et Neo4j) : 1851 réussis, 37 ignorés, couverture 100 % ; `ruff` et `lint-imports` (4 contrats) verts.
+  `tests/integration/test_iam_pg.py::test_connexion_revocation_et_journal_sur_postgresql` a échoué une fois dans la suite complète mais passe seul : instable, à surveiller.
 
 ### Conception retenue (déjà dans le code, à suivre pour la suite)
 - **`modele.yaml`** : chaque *champ* a une table, une expression (`{t}` = alias de sa table), un type, une forme (`exacte` ou
@@ -58,10 +56,8 @@
   contrat : l'ajouter à `api.md` avec le code.
 
 ### Pour reprendre
-1. Lancer la pile (section 3), puis `tests/graph/test_graphe_semantique_lignes.py` et la suite ; commiter **P6.2**.
-2. **P6.3** : tests de `contexte.py` et `validation.py` (100 %), test d'équivalence contexte pur et Neo4j, prompt `sga/llm/traduction.py`,
-   fixtures `tests/fixtures/llm/` ; commiter.
-3. P6.4 à P6.8 selon le plan (`docs/PLAN_REFONTE_V2.md`) et la conception ci-dessus. P6.8 supprime tout l'ancien (section 2).
+1. Lancer la pile (section 3).
+2. P6.4 à P6.8 selon le plan (`docs/PLAN_REFONTE_V2.md`) et la conception ci-dessus. P6.8 supprime tout l'ancien (section 2).
 
 ## 1. État en un coup d'œil
 
