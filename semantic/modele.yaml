@@ -1,0 +1,159 @@
+# Modèle sémantique du Copilot (refonte v2, P6.1) : ce que le LLM peut demander, et comment le code le
+# compile en SQL. Contrat : semantic/modele.schema.json (validé par sga.semantique.modele).
+#
+# Le LLM ne produit qu'une requête sémantique (semantic/requete.schema.json) qui cite des indicateurs,
+# des dimensions et des filtres de CE fichier. Le compilateur écrit le SQL à partir d'ici : les formules
+# sont du code relu (revue SoD S3), jamais une sortie du LLM. Toute valeur venue de la question est un
+# paramètre lié.
+#
+# Chaque champ est rattaché aux colonnes du CATALOGUE qu'il révèle : c'est sur elles que le PDP décide
+# (policy/catalogue.yaml reste la source de vérité de la sensibilité).
+#   catalogue: nom                     -> une colonne
+#   catalogue: {groupe: G}             -> toutes les colonnes du groupe G
+#   catalogue: {groupe: G, produit: P} -> la colonne du groupe G pour le produit P ({produit} = paramètre)
+#   catalogue: {mesure: M}             -> les colonnes de flux de cette mesure
+#
+# Gabarits : dans une expression de champ, {t} est l'alias de la table du champ ; dans une formule
+# d'indicateur, {nom} est l'expression du champ `nom` et {id_client} l'identifiant de la racine.
+version: 1
+racine: client
+
+tables:
+  client:            {relation: core.client, grain: client, cle: id_client}
+  client_produit:    {relation: core.client_produit, grain: client_produit}
+  client_score:      {relation: core.client_score, grain: client_score}
+  mouvement_mensuel: {relation: core.mouvement_mensuel, grain: client_mois}
+  wilaya:            {relation: ref.wilaya, grain: wilaya}
+  segment:           {relation: ref.segment, grain: segment}
+  categorie_client:  {relation: ref.categorie_client, grain: categorie_client}
+  agence:            {relation: ref.agence, grain: agence}
+
+# Seuls chemins que le compilateur emprunte (projetés en (:Table)-[:JOINT_AVEC]->(:Table) dans Neo4j).
+# `N-1` : vers une table de grain plus grossier, sans multiplication de lignes.
+# `1-N` : vers une table plus fine. Restreinte à une ligne par client (produit, modèle et dernier calcul),
+# elle reste sans multiplication ; sinon (les 12 mois de mouvements) elle change le grain de la requête.
+jointures:
+  - {de: client, vers: wilaya, cle_de: code_wilaya, cle_vers: code_wilaya, cardinalite: N-1}
+  - {de: client, vers: segment, cle_de: id_segment, cle_vers: id_segment, cardinalite: N-1}
+  - {de: client, vers: categorie_client, cle_de: id_categorie, cle_vers: id_categorie, cardinalite: N-1}
+  - {de: client, vers: agence, cle_de: code_agence, cle_vers: code_agence, cardinalite: N-1}
+  - {de: client, vers: client_produit, cle_de: id_client, cle_vers: id_client, cardinalite: 1-N}
+  - {de: client, vers: client_score, cle_de: id_client, cle_vers: id_client, cardinalite: 1-N}
+  - {de: client, vers: mouvement_mensuel, cle_de: id_client, cle_vers: id_client, cardinalite: 1-N}
+
+champs:
+  # --- client (grain client) ---
+  age:                  {table: client, expression: "{t}.age", type: entier, catalogue: age, forme: exacte}
+  tranche_age:          {table: client, expression: "((({t}.age / 10) * 10)::text || '-' || (({t}.age / 10) * 10 + 9)::text)", type: texte, catalogue: age, forme: generalisee}
+  annee_entree:         {table: client, expression: "EXTRACT(YEAR FROM {t}.date_entree_relation)::int", type: entier, catalogue: date_entree_relation, forme: generalisee}
+  top_client_actif:     {table: client, expression: "{t}.top_client_actif", type: booleen, catalogue: top_client_actif}
+  top_csm:              {table: client, expression: "{t}.top_csm", type: booleen, catalogue: top_csm}
+  top_engagement:       {table: client, expression: "{t}.top_engagement", type: booleen, catalogue: top_engagement}
+  # --- référentiels (N-1) ---
+  wilaya:               {table: wilaya, expression: "{t}.libelle", type: texte, catalogue: wilaya, forme: exacte}
+  agence:               {table: agence, expression: "{t}.libelle", type: texte, catalogue: code_agence, forme: exacte}
+  segment:              {table: segment, expression: "{t}.libelle", type: texte, catalogue: segment}
+  categorie_client:     {table: categorie_client, expression: "{t}.libelle", type: texte, catalogue: categorie_client}
+  # --- produits (1-N restreinte au produit demandé : une ligne au plus par client) ---
+  detention:
+    table: client_produit
+    par: produit
+    restriction: {colonne: code_produit, valeur: "{produit}"}
+    expression: "({t}.id_client IS NOT NULL)"
+    type: booleen
+    catalogue: {groupe: PRODUITS, produit: "{produit}"}
+  # --- scores (1-N restreinte au modèle et au dernier calcul) ---
+  score_attrition:
+    table: client_score
+    restriction: {colonne: code_modele, valeur: attrition, dernier: date_calcul}
+    expression: "{t}.valeur"
+    type: decimal
+    catalogue: score_attrition
+  score_appetence:
+    table: client_score
+    par: produit
+    restriction: {colonne: code_modele, valeur: "app_{produit}", dernier: date_calcul}
+    expression: "{t}.valeur"
+    type: decimal
+    catalogue: {groupe: SCORES_APPETENCE, produit: "{produit}"}
+  # --- mouvements (1-N non restreinte : grain client x mois) ---
+  mois:                 {table: mouvement_mensuel, expression: "to_char({t}.mois, 'YYYY-MM')", type: texte, catalogue: {groupe: FLUX}}
+  debit_montant:        {table: mouvement_mensuel, expression: "{t}.debit_montant", type: decimal, catalogue: {mesure: debit_montant}}
+  debit_freq:           {table: mouvement_mensuel, expression: "{t}.debit_freq", type: entier, catalogue: {mesure: debit_freq}}
+  credit_montant:       {table: mouvement_mensuel, expression: "{t}.credit_montant", type: decimal, catalogue: {mesure: credit_montant}}
+  credit_freq:          {table: mouvement_mensuel, expression: "{t}.credit_freq", type: entier, catalogue: {mesure: credit_freq}}
+
+# Indicateurs : toujours des agrégats (aucun MIN ni MAX : une valeur extrême est celle d'un client).
+indicateurs:
+  nb_clients:            {libelle: Nombre de clients, formule: "COUNT(DISTINCT {id_client})", champs: []}
+  taux_detention:        {libelle: Taux de détention, par: produit, formule: "AVG(CASE WHEN {detention} THEN 1.0 ELSE 0.0 END)", champs: [detention]}
+  nb_detenteurs:         {libelle: Nombre de détenteurs, par: produit, formule: "COUNT(DISTINCT CASE WHEN {detention} THEN {id_client} END)", champs: [detention]}
+  score_attrition_moyen: {libelle: "Score d'attrition moyen", formule: "AVG({score_attrition})", champs: [score_attrition]}
+  score_appetence_moyen: {libelle: "Score d'appétence moyen", par: produit, formule: "AVG({score_appetence})", champs: [score_appetence]}
+  part_actifs:           {libelle: Part de clients actifs, formule: "AVG(CASE WHEN {top_client_actif} THEN 1.0 ELSE 0.0 END)", champs: [top_client_actif]}
+  part_sans_mouvement:   {libelle: Part de clients sans mouvement, formule: "AVG(CASE WHEN {top_csm} THEN 1.0 ELSE 0.0 END)", champs: [top_csm]}
+  part_engagement:       {libelle: Part de clients avec engagement, formule: "AVG(CASE WHEN {top_engagement} THEN 1.0 ELSE 0.0 END)", champs: [top_engagement]}
+  debit_moyen:           {libelle: Débit mensuel moyen, formule: "AVG({debit_montant})", champs: [debit_montant]}
+  credit_moyen:          {libelle: Crédit mensuel moyen, formule: "AVG({credit_montant})", champs: [credit_montant]}
+  freq_debit_moyenne:    {libelle: Nombre moyen de débits par mois, formule: "AVG({debit_freq})", champs: [debit_freq]}
+  freq_credit_moyenne:   {libelle: Nombre moyen de crédits par mois, formule: "AVG({credit_freq})", champs: [credit_freq]}
+
+dimensions:
+  wilaya:           {libelle: Wilaya, champ: wilaya}
+  agence:           {libelle: Agence, champ: agence}
+  segment:          {libelle: Segment, champ: segment}
+  categorie_client: {libelle: Catégorie de client, champ: categorie_client}
+  age:              {libelle: Âge, champ: age}
+  tranche_age:      {libelle: "Tranche d'âge (10 ans)", champ: tranche_age}
+  annee_entree:     {libelle: "Année d'entrée en relation", champ: annee_entree}
+  mois:             {libelle: Mois, champ: mois}
+
+# Filtres : nom vu par le LLM -> champ (et produit pour un champ paramétré).
+filtres:
+  age:                      {champ: age}
+  tranche_age:              {champ: tranche_age}
+  annee_entree:             {champ: annee_entree}
+  wilaya:                   {champ: wilaya}
+  segment:                  {champ: segment}
+  categorie_client:         {champ: categorie_client}
+  top_client_actif:         {champ: top_client_actif}
+  top_csm:                  {champ: top_csm}
+  top_engagement:           {champ: top_engagement}
+  score_attrition:          {champ: score_attrition}
+  score_appetence_epargne:  {champ: score_appetence, produit: epargne}
+  score_appetence_carte:    {champ: score_appetence, produit: carte}
+  score_appetence_appli:    {champ: score_appetence, produit: appli}
+  score_appetence_ppi:      {champ: score_appetence, produit: ppi}
+  score_appetence_ppo:      {champ: score_appetence, produit: ppo}
+  detient_cheque_115:       {champ: detention, produit: cheque_115}
+  detient_devise_122:       {champ: detention, produit: devise_122}
+  detient_ccp_128:          {champ: detention, produit: ccp_128}
+  detient_pack:             {champ: detention, produit: pack}
+  detient_epargne:          {champ: detention, produit: epargne}
+  detient_carte:            {champ: detention, produit: carte}
+  detient_appli:            {champ: detention, produit: appli}
+  detient_ppi:              {champ: detention, produit: ppi}
+  detient_ppo:              {champ: detention, produit: ppo}
+  detient_moto:             {champ: detention, produit: moto}
+  detient_location:         {champ: detention, produit: location}
+
+# Seules substitutions permises (remplacent les « substituts » de l'ancien tools/needs.py) : quand la
+# forme exacte est refusée mais la forme généralisée accordée (famille DAT), le compilateur emploie la
+# seconde et le dit dans la réponse (`equivalences`).
+equivalences:
+  - {de: age, vers: tranche_age, raison: "L'âge exact n'est accessible qu'en tranches de 10 ans pour votre famille."}
+
+# Vocabulaire métier (projeté en (:Synonyme)-[:DESIGNE]->() dans Neo4j, donné au LLM avec le contexte).
+synonymes:
+  - {texte: épargnants, produit: epargne}
+  - {texte: détenteurs d'épargne, produit: epargne}
+  - {texte: porteurs de carte, produit: carte}
+  - {texte: application mobile, produit: appli}
+  - {texte: crédit immobilier, produit: ppi}
+  - {texte: crédit à la consommation, produit: ppo}
+  - {texte: taux d'équipement, indicateur: taux_detention}
+  - {texte: churn, indicateur: score_attrition_moyen}
+  - {texte: risque de départ, indicateur: score_attrition_moyen}
+  - {texte: propension, indicateur: score_appetence_moyen}
+  - {texte: clients inactifs, indicateur: part_sans_mouvement}
+  - {texte: profil, dimension: categorie_client}

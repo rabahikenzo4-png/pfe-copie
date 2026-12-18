@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sga.local/contrats/modele.schema.json",
+  "title": "Modèle sémantique du Copilot (P6.1)",
+  "description": "Tables, jointures autorisées, champs rattachés au catalogue, indicateurs, dimensions, filtres, équivalences et synonymes. Les règles de cohérence (références croisées, colonnes du catalogue, gabarits) sont vérifiées par sga.semantique.modele.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "racine", "tables", "jointures", "champs", "indicateurs", "dimensions", "filtres"],
+  "$defs": {
+    "ident": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+    "libelle": {"type": "string", "minLength": 1, "maxLength": 80},
+    "catalogue": {
+      "oneOf": [
+        {"$ref": "#/$defs/ident"},
+        {
+          "type": "object", "additionalProperties": false, "required": ["groupe"],
+          "properties": {"groupe": {"type": "string", "pattern": "^[A-Z][A-Z_]*$"}, "produit": {"type": "string"}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["mesure"],
+          "properties": {"mesure": {"$ref": "#/$defs/ident"}}
+        }
+      ]
+    }
+  },
+  "properties": {
+    "version": {"const": 1},
+    "racine": {"$ref": "#/$defs/ident"},
+    "tables": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"$ref": "#/$defs/ident"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["relation", "grain"],
+        "properties": {
+          "relation": {"type": "string", "pattern": "^(core|ref)\\.[a-z][a-z0-9_]*$"},
+          "grain": {"$ref": "#/$defs/ident"},
+          "cle": {"$ref": "#/$defs/ident"}
+        }
+      }
+    },
+    "jointures": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["de", "vers", "cle_de", "cle_vers", "cardinalite"],
+        "properties": {
+          "de": {"$ref": "#/$defs/ident"}, "vers": {"$ref": "#/$defs/ident"},
+          "cle_de": {"$ref": "#/$defs/ident"}, "cle_vers": {"$ref": "#/$defs/ident"},
+          "cardinalite": {"enum": ["N-1", "1-N"]}
+        }
+      }
+    },
+    "champs": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/ident"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "required": ["table", "expression", "type", "catalogue"],
+        "properties": {
+          "table": {"$ref": "#/$defs/ident"},
+          "expression": {"type": "string", "minLength": 1, "maxLength": 200},
+          "type": {"enum": ["entier", "decimal", "texte", "booleen", "date"]},
+          "catalogue": {"$ref": "#/$defs/catalogue"},
+          "forme": {"enum": ["exacte", "generalisee"]},
+          "par": {"const": "produit"},
+          "restriction": {
+            "type": "object", "additionalProperties": false, "required": ["colonne", "valeur"],
+            "properties": {
+              "colonne": {"$ref": "#/$defs/ident"},
+              "valeur": {"type": "string", "pattern": "^[a-z0-9_{}]+$"},
+              "dernier": {"$ref": "#/$defs/ident"}
+            }
+          }
+        }
+      }
+    },
+    "indicateurs": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"$ref": "#/$defs/ident"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["libelle", "formule", "champs"],
+        "properties": {
+          "libelle": {"$ref": "#/$defs/libelle"},
+          "formule": {"type": "string", "minLength": 1, "maxLength": 300},
+          "champs": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/ident"}},
+          "par": {"const": "produit"}
+        }
+      }
+    },
+    "dimensions": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/ident"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["libelle", "champ"],
+        "properties": {"libelle": {"$ref": "#/$defs/libelle"}, "champ": {"$ref": "#/$defs/ident"}}
+      }
+    },
+    "filtres": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/ident"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["champ"],
+        "properties": {"champ": {"$ref": "#/$defs/ident"}, "produit": {"$ref": "#/$defs/ident"}}
+      }
+    },
+    "equivalences": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["de", "vers", "raison"],
+        "properties": {
+          "de": {"$ref": "#/$defs/ident"}, "vers": {"$ref": "#/$defs/ident"},
+          "raison": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      }
+    },
+    "synonymes": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["texte"],
+        "minProperties": 2, "maxProperties": 2,
+        "properties": {
+          "texte": {"type": "string", "minLength": 2, "maxLength": 60},
+          "produit": {"$ref": "#/$defs/ident"},
+          "indicateur": {"$ref": "#/$defs/ident"},
+          "dimension": {"$ref": "#/$defs/ident"}
+        }
+      }
+    }
+  }
+}

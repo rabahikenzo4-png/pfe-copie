@@ -43,6 +43,26 @@ forbidden_modules =
     llama_cpp
 allow_indirect_imports = False
 
+# Couche sémantique (P6) et sécurité transactionnelle (P4) : le LLM produit une requête sémantique,
+# mais la validation, le compilateur SQL, son contrôle et l'anti-inférence sont déterministes.
+[importlinter:contract:semantique-sans-llm]
+name = La couche sémantique et l'anti-inférence n'importent aucun LLM
+type = forbidden
+source_modules =
+    sga.semantique
+    sga.securite
+forbidden_modules =
+    sga.llm
+    ollama
+    openai
+    anthropic
+    langchain
+    langchain_core
+    litellm
+    transformers
+    llama_cpp
+allow_indirect_imports = False
+
 # L'optimiseur est dans le chemin de décision (il propose, le PDP tranche) : même interdiction.
 [importlinter:contract:optimizer-sans-llm]
 name = L'optimiseur n'importe aucun LLM

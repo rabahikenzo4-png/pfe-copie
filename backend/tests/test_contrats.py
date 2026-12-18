@@ -14,11 +14,14 @@ SCHEMAS = {
     "matrice": RACINE / "policy" / "schemas" / "matrice.schema.json",
     "utilisateurs": RACINE / "policy" / "schemas" / "utilisateurs.schema.json",
     "requete": RACINE / "semantic" / "requete.schema.json",
+    "modele": RACINE / "semantic" / "modele.schema.json",
 }
 EXEMPLES = {
     "catalogue": RACINE / "policy" / "exemples" / "catalogue.exemple.yaml",
     "matrice": RACINE / "policy" / "exemples" / "matrice.exemple.yaml",
     "utilisateurs": RACINE / "policy" / "exemples" / "utilisateurs.exemple.yaml",
+    "modele": RACINE / "semantic" / "exemples" / "modele.exemple.yaml",
+    "modele_reel": RACINE / "semantic" / "modele.yaml",
 }
 REQUETES = RACINE / "semantic" / "exemples" / "requetes.exemple.json"
 FAMILLES = ("DIR", "MKT", "PRD", "DAT", "AUD")
@@ -49,7 +52,7 @@ def test_schema_valide(nom):
 
 @pytest.mark.parametrize("nom", sorted(EXEMPLES))
 def test_exemple_conforme(nom):
-    validateur(nom).validate(charger(nom))
+    validateur(nom.removesuffix("_reel")).validate(charger(nom))
 
 
 def test_exemples_de_requetes_conformes():

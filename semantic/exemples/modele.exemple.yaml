@@ -1,0 +1,29 @@
+# Exemple minimal du contrat semantic/modele.schema.json (le vrai modèle : semantic/modele.yaml).
+version: 1
+racine: client
+tables:
+  client:         {relation: core.client, grain: client, cle: id_client}
+  segment:        {relation: ref.segment, grain: segment}
+  client_produit: {relation: core.client_produit, grain: client_produit}
+jointures:
+  - {de: client, vers: segment, cle_de: id_segment, cle_vers: id_segment, cardinalite: N-1}
+  - {de: client, vers: client_produit, cle_de: id_client, cle_vers: id_client, cardinalite: 1-N}
+champs:
+  segment: {table: segment, expression: "{t}.libelle", type: texte, catalogue: segment}
+  detention:
+    table: client_produit
+    par: produit
+    restriction: {colonne: code_produit, valeur: "{produit}"}
+    expression: "({t}.id_client IS NOT NULL)"
+    type: booleen
+    catalogue: {groupe: PRODUITS, produit: "{produit}"}
+indicateurs:
+  nb_clients:     {libelle: Nombre de clients, formule: "COUNT(DISTINCT {id_client})", champs: []}
+  taux_detention: {libelle: Taux de détention, par: produit, formule: "AVG(CASE WHEN {detention} THEN 1.0 ELSE 0.0 END)", champs: [detention]}
+dimensions:
+  segment: {libelle: Segment, champ: segment}
+filtres:
+  detient_epargne: {champ: detention, produit: epargne}
+equivalences: []
+synonymes:
+  - {texte: épargnants, produit: epargne}

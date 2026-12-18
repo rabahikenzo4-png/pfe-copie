@@ -12,6 +12,7 @@ Ces six contrats permettent aux phases P1 à P9 d'avancer en parallèle sans se 
 | Jeton et session | `docs/contrats/jeton.md` | — | P3, P9 |
 | Requête sémantique (sortie du LLM) | `semantic/requete.schema.json` | `semantic/exemples/requetes.exemple.json` | P5, P6 |
 | Routes de l'API | `docs/contrats/api.md` | — | P3, P6, P9 |
+| Modèle sémantique (ajouté en P6.1) | `semantic/modele.schema.json` | `semantic/exemples/modele.exemple.yaml` (et le vrai `semantic/modele.yaml`) | P6, P7 |
 
 **Évolution du contrat du catalogue (P1).** Deux champs optionnels ont été ajoutés à une colonne de flux :
 `mois` (1 à 12) et `mesure` (`debit_montant`, `debit_freq`, `credit_montant`, `credit_freq`), pour que la vue

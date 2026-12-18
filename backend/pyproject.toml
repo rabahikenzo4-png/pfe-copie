@@ -43,7 +43,7 @@ addopts = """-ra --strict-markers --cov=sga.pdp --cov=sga.tools.sql_guard \
 --cov=sga.auth.modele --cov=sga.auth.stockage --cov=sga.auth.jetons --cov=sga.auth.service \
 --cov=sga.auth.controle --cov=sga.auth.comptes --cov=sga.auth.routes --cov=sga.auth.cookies \
 --cov=sga.iam.chargeur --cov=sga.iam.cli \
---cov=sga.llm.mock --cov=sga.llm.factory --cov=sga.audit.contexte \
+--cov=sga.semantique --cov=sga.llm.mock --cov=sga.llm.factory --cov=sga.audit.contexte \
 --cov=sga.securite.admission --cov=sga.securite.file_attente --cov=sga.securite.garde_ask \
 --cov-branch \
 --cov-report=term-missing:skip-covered --cov-fail-under=100"""
