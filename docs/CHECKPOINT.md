@@ -15,7 +15,7 @@
 | **P2** | Matrice d'accès, PDP par famille (`sga.pdp.acces`), SoD, preuves Z3 | fait | `046b322` |
 | **P3** | Authentification interne, comptes `iam.*`, chargeur, API AUD | fait | `aae1354` |
 | **P4** | Anti-inférence transactionnelle, pool de connexions, limite sur `/ask` | fait | `971c198` |
-| **P5** | Client LLM mock/local/remote, embeddings | fait | à jour dans `git log` |
+| **P5** | Client LLM mock/local/remote, embeddings | fait | `65779a1` |
 | P6 | Couche sémantique et nouveau pipeline | **à faire (prochaine, chemin critique)** | |
 | P7 | Optimiseur NSGA-II de la matrice | à faire | |
 | P8 | RAG recâblé | à faire | |
