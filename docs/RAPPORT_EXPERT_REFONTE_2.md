@@ -156,15 +156,16 @@ Regroupements faits par rapport à la liste initiale de 9 familles, tous **[À V
 | `IDENTIFIANT` | `radical` | Hors rang : stocké à part (`core.client_identite`) |
 | `QUASI_ID` | `age`, `date_entree_relation`, `code_agence`, `wilaya` | 2 (Moyenne) |
 | `REFERENTIEL` | `segment`, `categorie_client` | 1 (Faible) |
-| `ACTIVITE` | `top_client_actif`, `top_csm` (calculés) | 1 (Faible) |
-| `PRODUITS` | détention de chaque produit (`client_produit`) | 2 (Moyenne) |
+| `ACTIVITE` | `top_client_actif`, `top_csm` (fournis par la source) | 1 (Faible) |
+| `PRODUITS` | détention de chaque produit (`client_produit`) et `top_engagement` | 2 (Moyenne) |
 | `SCORE_ATTRITION` | score d'attrition | 3 (Restreinte) |
 | `SCORES_APPETENCE` | scores d'appétence par produit | 3 (Restreinte) |
 | `FLUX` | montants et fréquences de débit et de crédit par mois | 4 (Sensible) |
 
 > Cette classification **remplace** celle de `seed.cypher` (correction de l'incohérence I2). Elle suit le
 > tableau métier : quasi-identifiants avec agrégation obligatoire, produits internes, scores restreints, flux sensibles.
-> **[À VALIDER]** : « Engagement » est-il un indicateur oui/non (alors `PRODUITS`) ou un montant (alors `FLUX`) ?
+> **Tranché (2026-12-18, dictionnaire des données)** : « TOP Engagement » est **binaire** (« existence d'un engagement
+> bancaire ») : il entre dans `PRODUITS`.
 
 ### 3.4 Modes d'accès
 
@@ -293,8 +294,13 @@ CREATE TABLE core.client (
   date_entree_relation date     NOT NULL,
   id_categorie         smallint NOT NULL REFERENCES ref.categorie_client,
   id_segment           smallint NOT NULL REFERENCES ref.segment,
-  code_agence          char(3)  NOT NULL REFERENCES ref.agence
-  -- wilaya du client = wilaya de son agence ([À VALIDER], sinon ajouter code_wilaya ici)
+  code_agence          char(3)  NOT NULL REFERENCES ref.agence,
+  -- Wilaya de rattachement du client : le plus souvent celle de son agence, mais pas toujours (Q3).
+  code_wilaya          smallint NOT NULL REFERENCES ref.wilaya,
+  -- Indicateurs fournis tels quels par la source (Q4, Q5) : aucune règle de calcul n'est connue.
+  top_client_actif     boolean  NOT NULL,
+  top_csm              boolean  NOT NULL,          -- client sans mouvement
+  top_engagement       boolean  NOT NULL           -- existence d'un engagement bancaire
 );
 
 CREATE TABLE core.client_produit (           -- format long : une ligne par produit détenu
@@ -327,11 +333,12 @@ CREATE TABLE core.mouvement_mensuel (
 | `radical` | `core.client_identite.radical` |
 | `date_entree_relation`, `age` | `core.client` |
 | `libelle_profil_sga` | `ref.categorie_client` (renommé pour ne plus être confondu avec les profils utilisateurs) |
-| `wilaya`, `code_agence` | `ref.agence` → `ref.wilaya` |
+| `wilaya`, `code_agence` | `core.client.code_wilaya` (wilaya du client) et `core.client.code_agence` → `ref.agence` (Q3 : elles diffèrent parfois) |
 | `libelle_segment` | `ref.segment` |
-| `top_client_actif`, `top_csm` | **Calculés** dans la vue à partir de `mouvement_mensuel` (plus stockés : une seule vérité) **[À VALIDER : règle de calcul]** |
+| `top_client_actif`, `top_csm` | Colonnes de `core.client`, **stockées telles que fournies** : le dictionnaire les définit sans règle de calcul (Q5) |
 | `cpt_cheque_dinars_115`, `cpt_devise_122`, `cpt_ccp_128` | Lignes de `client_produit`, produits de la famille `compte` |
-| `top_epargne`, `top_carte`, `pack`, `appli`, `top_credit_ppi`, `top_credit_ppo`, `credit_moto`, `credit_location`, `top_engagement` | Lignes de `client_produit` |
+| `top_epargne`, `top_carte`, `pack`, `appli`, `top_credit_ppi`, `top_credit_ppo`, `credit_moto`, `credit_location` | Lignes de `client_produit` |
+| `top_engagement` | Colonne de `core.client` (indicateur global fourni par la source, pas un produit souscrit) |
 | `score_attrition` | `client_score` avec `code_modele = 'attrition'` |
 | `score_appetence_*` (épargne, carte, appli, ppi, ppo) | `client_score` avec `code_modele = 'app_<produit>'` |
 | Les 12 variables de flux (janvier à mars) | `core.mouvement_mensuel`, 3 lignes par client |
@@ -339,7 +346,7 @@ CREATE TABLE core.mouvement_mensuel (
 ### 5.4 Vue matérialisée du Copilot
 
 `copilot.client_360` : une ligne par client, avec `id_client`, la **tranche d'âge**, l'**année d'entrée**,
-la wilaya, l'agence, le segment, la catégorie, l'activité et le CSM calculés, un indicateur par produit,
+la wilaya, l'agence, le segment, la catégorie, l'activité, le CSM et l'engagement, un indicateur par produit,
 le dernier score par modèle, et les flux pivotés par mois.
 - `REFRESH MATERIALIZED VIEW CONCURRENTLY` après chaque chargement (cela exige un index unique sur `id_client`).
 - Index sur `(wilaya)`, `(id_segment)` et `(code_agence)`.
@@ -665,8 +672,8 @@ l'espace reste petit. C'est donc un argument plus faible que 8.2.
 
 ### 9.2 Nouveau rôle : trois usages
 1. **Enrichir la traduction sémantique.** Les définitions métier sont injectées dans le prompt du LLM
-   n° 1, par exemple « un score d'attrition élevé est supérieur à 0,7 » ou « un client actif a au moins un
-   mouvement sur 3 mois ». Le graphe donne la **structure**, le RAG donne le **sens**.
+   n° 1, par exemple « un score d'attrition élevé est supérieur à 0,7 » ou la définition du dictionnaire
+   (« Top CSM : client sans mouvement »). Le graphe donne la **structure**, le RAG donne le **sens**.
 2. **Répondre aux questions documentaires** : procédures, fiches produits, règles de campagne.
 3. **Expliquer les refus** : un extrait de la politique d'accès lisible, pour la page « Mes accès ».
 
@@ -882,7 +889,7 @@ Les identifiants sont conservés depuis la version 1 ; ceux devenus sans objet s
 | I8 | 🟡 | Z3 appelé à chaque requête alors qu'un moteur équivalent existe | Z3 en CI pour les preuves, moteur Python à l'exécution **[À VALIDER]** | 2 |
 | I9 | 🟡 | Le LLM écrit du SQL libre, ce qui ouvre une grande surface et une relance coûteuse | Couche sémantique : le LLM produit un JSON et le compilateur écrit le SQL | 3 |
 | I10 | 🟡 | `libelle_profil_sga` se confond avec les profils utilisateurs | Renommé `categorie_client` | 1 |
-| I11 | 🟡 | `top_client_actif` et `top_csm` sont stockés alors qu'ils se déduisent des mouvements | Calculés dans la vue | 1 |
+| I11 | — | *(Révisée.)* La v1 voulait recalculer `top_client_actif` et `top_csm` à partir des mouvements | Le dictionnaire les fournit sans règle de calcul (Q5) : ils restent des données sources. Inventer une règle serait une erreur | — |
 | I12 | — | *(Sans objet.)* Alias RH : « marketing » donne Analyste | `hr_rules.py` est supprimé. Les postes sont une liste fermée dans `matrice.yaml` | — |
 | I13 | 🟠 | *(Nouveau.)* Avec un seul poste par compte, la règle SoD de cumul devient toujours vraie | SoD structurelle et SoD dynamique sur les actions (partie 3.6) | 2 |
 
@@ -966,9 +973,11 @@ Les identifiants sont conservés depuis la version 1 ; ceux devenus sans objet s
    ne supprime aucun code.
 2. Le regroupement en **5 familles** (Digital dans Produits, Fidélisation dans Marketing, Pilotage dans
    Direction, Réseau et Administration retirés) convient-il ?
-3. La **wilaya du client** est-elle toujours celle de son agence ?
-4. « **Engagement** » est-il un indicateur oui/non ou un montant ?
-5. **Règles de calcul** de « client actif » et de « CSM » (sans mouvement) : sur combien de mois ?
+3. ~~La wilaya du client est-elle toujours celle de son agence ?~~ **Tranché** : le plus souvent, mais pas
+   toujours. Elle est stockée à part (`core.client.code_wilaya`).
+4. ~~« Engagement » est-il un indicateur oui/non ou un montant ?~~ **Tranché** : binaire (dictionnaire des données).
+5. ~~Règles de calcul de « client actif » et de « CSM » ?~~ **Tranché** : aucune règle connue, seule la définition
+   du dictionnaire ; les deux indicateurs sont stockés tels que fournis.
 6. Le **chef de produit** a-t-il droit à une liste nominative des clients à fort score ?
 7. L'**export de ciblage** MKT contient-il le **radical en clair** ou un pseudonyme résolu par l'outil de campagne ?
    Quel plafond de lignes ? La **double validation** (SoD S2) est-elle souhaitée ?

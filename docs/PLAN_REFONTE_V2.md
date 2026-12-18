@@ -121,7 +121,7 @@ les tests au vert. Les 6 contrats sont écrits et validés. `docker compose up` 
 ### P1 — Catalogue et données normalisées
 
 **Objectif.** Une base normalisée, générée depuis un catalogue unique, et la fin du nombre 39 écrit en dur
-(incohérences I2, I3, I10, I11 et défaut P1).
+(incohérences I2, I3, I10 et défaut P1).
 
 **P1.1 — Catalogue**
 - `policy/catalogue.yaml` : les colonnes, les 8 groupes et les rangs de la partie 3.3 du rapport.
@@ -139,7 +139,7 @@ les tests au vert. Les 6 contrats sont écrits et validés. `docker compose up` 
 
 **P1.4 — Vue matérialisée**
 - `copilot.client_360` générée depuis le catalogue : tranche d'âge, année d'entrée, indicateurs produits,
-  dernier score par modèle, flux pivotés, et `top_client_actif` et `top_csm` calculés.
+  dernier score par modèle, flux pivotés, et `top_client_actif`, `top_csm` et `top_engagement` repris de `core.client`.
 - Index unique sur `id_client`, `REFRESH MATERIALIZED VIEW CONCURRENTLY` après chargement.
 - Suppression de `v_clients_39_vars` et de toute référence au nombre 39.
 
@@ -147,8 +147,9 @@ les tests au vert. Les 6 contrats sont écrits et validés. `docker compose up` 
 l'ancien jeu par un test. Un test vérifie que chaque colonne du catalogue existe dans `information_schema`
 et inversement. `grep -r "39"` ne trouve plus de référence au dictionnaire de 39 variables.
 
-**Questions encadrante à trancher avant P1** : wilaya du client = wilaya de l'agence (Q3), « Engagement »
-oui/non ou montant (Q4), règle de calcul de client actif et de CSM (Q5).
+**Questions tranchées le 2026-12-18** (dictionnaire des données) : la wilaya du client est le plus souvent
+celle de son agence, mais pas toujours (Q3, colonne `code_wilaya` à part) ; « Engagement » est binaire (Q4) ;
+client actif et CSM sont fournis sans règle de calcul (Q5, stockés tels quels).
 
 ---
 
