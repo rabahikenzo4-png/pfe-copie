@@ -46,6 +46,9 @@
 
 `POST /ask`
 
+Limites (P4) : `429 trop_de_requetes` (en-tête `Retry-After`) au-delà de 10 questions par minute et par utilisateur ;
+`503 file_saturee` quand la file d'attente devant le LLM est pleine ou que l'attente dépasse 30 s.
+
 ```json
 {"question": "Taux de détention de l'épargne par wilaya", "finalite": "pilotage", "page": "dir/carte"}
 ```

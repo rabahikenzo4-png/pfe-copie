@@ -65,9 +65,9 @@ class PgAuditStore:
     def append(
         self, actor_sub: str, actor_role: str, event_type: str, payload: Mapping[str, Any]
     ) -> AppendResult:
-        import psycopg
+        from sga.connexions import connexion
 
-        with psycopg.connect(self.dsn, autocommit=True) as conn:
+        with connexion(self.dsn) as conn:  # pool (P4) ; validé à la sortie du bloc
             row = conn.execute(
                 "SELECT o_seq, o_hash FROM audit_append(%s, %s, %s, %s)",
                 (actor_sub, actor_role, event_type, canonical_json(payload)),

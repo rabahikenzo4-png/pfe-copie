@@ -22,6 +22,7 @@ from sga.iam.models import Identity
 from sga.pep.entry import current_identity
 from sga.pep.pipeline import MAX_QUESTION, CopilotPipeline
 from sga.pep.wiring import get_pipeline
+from sga.securite.garde_ask import GardeAsk, get_garde_ask
 from sga.settings import get_settings
 
 
@@ -70,9 +71,14 @@ def ask(
     body: AskRequest,
     identity: Annotated[Identity, Depends(current_identity)],
     pipeline: Annotated[CopilotPipeline, Depends(get_pipeline)],
+    garde: Annotated[GardeAsk, Depends(get_garde_ask)],
 ) -> dict[str, Any]:
-    """Seul point d'entrée du Copilot : l'identité vient du jeton, jamais du corps de requête."""
-    return pipeline.ask(identity, body.question).to_dict()
+    """Seul point d'entrée du Copilot : l'identité vient du jeton, jamais du corps de requête.
+
+    Limite par `sub` (429) puis file d'attente bornée devant le LLM (503), avant tout traitement.
+    """
+    with garde.entrer(identity.sub):
+        return pipeline.ask(identity, body.question).to_dict()
 
 
 def creer_app(*, demo: bool = False) -> FastAPI:

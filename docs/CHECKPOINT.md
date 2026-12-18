@@ -1,6 +1,6 @@
-# CHECKPOINT : reprise de la refonte à partir de P4
+# CHECKPOINT : reprise de la refonte à partir de P5
 
-> **Écrit le 2026-12-18**, à la fin de la phase P3. À lire en premier dans une nouvelle session, avec
+> **Écrit le 2026-12-18**, à la fin de la phase P4. À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
@@ -14,15 +14,15 @@
 | **P1** | Catalogue, schémas `ref`/`core`, générateur au format long, vue `copilot.client_360` | fait | `4b814a3` |
 | **P2** | Matrice d'accès, PDP par famille (`sga.pdp.acces`), SoD, preuves Z3 | fait | `046b322` |
 | **P3** | Authentification interne, comptes `iam.*`, chargeur, API AUD | fait | `aae1354` |
-| P4 | Anti-inférence transactionnelle, pool de connexions, limite sur `/ask` | **à faire (prochaine)** | |
-| P5 | Client LLM mock/local/remote, embeddings | à faire (indépendante de P4) | |
+| **P4** | Anti-inférence transactionnelle, pool de connexions, limite sur `/ask` | fait (branche `refonte/p4-anti-inference`, **non fusionnée**) | à commiter |
+| P5 | Client LLM mock/local/remote, embeddings | **à faire (prochaine)** | |
 | P6 | Couche sémantique et nouveau pipeline | à faire (chemin critique) | |
 | P7 | Optimiseur NSGA-II de la matrice | à faire | |
 | P8 | RAG recâblé | à faire | |
 | P9 | Frontend par famille | à faire | |
 | P10 | Mesures et rapport | à faire | |
 
-- **Dépôt** : `C:\Users\amelr\OneDrive\Desktop\projet\pfe-copie`. Branche `main` = P3 incluse (avance rapide).
+- **Dépôt** : `C:\Users\amelr\OneDrive\Desktop\projet\pfe-copie`. Branche `main` = P3 incluse ; P4 est sur `refonte/p4-anti-inference` (en attente d'accord pour la fusion).
   Les branches `refonte/p0-...` à `refonte/p3-...` existent encore (supprimables).
   **Rien n'a été poussé sur GitHub** (`origin` = `rabahikenzo4-png/pfe-copie`). Ne pousser que sur demande explicite.
 - **Identité Git locale** au dépôt : `rabahikenzo4-png` et son e-mail `noreply` GitHub. Commit racine sans passé :
@@ -30,8 +30,8 @@
 - **Documents de décision** (copie en dehors du dépôt dans `..\projet\`, la copie du dépôt fait foi) :
   `docs/RAPPORT_EXPERT_REFONTE_2.md` (décisions, v2), `docs/PLAN_REFONTE_V2.md` (phases et dépendances),
   `docs/contrats/` (formats figés), `docs/adr/` (0012 à 0021).
-- **Dernière vérification** : 1640 tests passent avec PostgreSQL et Neo4j (1512 sans base, 151 ignorés),
-  couverture de branches 100 % sur les modules du portail, `lint-imports` (3 contrats) et `ruff` verts.
+- **Dernière vérification** (fin de P4) : 1678 tests passent avec PostgreSQL et Neo4j (37 ignorés),
+  couverture de branches 100 % sur les modules purs (dont `sga.securite.*`), `lint-imports` (3 contrats) et `ruff` verts.
 
 ## 2. Ce que la refonte a changé (à ne pas redécouvrir)
 
@@ -115,25 +115,23 @@ n'y figure pas : il est couvert par la suite d'intégration. **Tout nouveau modu
 - Les commits se terminent par `Co-Authored-By: Claude <modèle> <noreply@anthropic.com>`.
 - L'utilisateur parle **français** ; il veut les **écarts au plan** et les **limites** dits explicitement, et décide avant toute fusion.
 
-## 5. Par où reprendre : P4 (anti-inférence transactionnelle)
+## 5. P4 : ce qui a été fait, et par où reprendre (P5 ou P6)
 
-Lire `docs/PLAN_REFONTE_V2.md`, section P4, et l'ADR 0016. Points précis :
+**Fait en P4** (voir le plan, « Réalisé en P4 », et l'ADR 0016) : `13_securite.sql`, `sga.securite.{admission,historique_pg,garde_ask,file_attente}`,
+`sga.connexions` (pool par DSN : `StockagePg`, `PgAuditStore.append`, `PgPassageStore.search`), limite de 10 questions par minute et par `sub`
+sur `/ask` (429), file LLM bornée (503 `file_saturee`). `load_normalise` appelle `securite.rafraichir_client_index()`.
 
-- **Déjà fait en P3** : la révocation vit dans `iam.revocation` (Neo4j n'en porte plus). Le plan parle encore de « supprimer le stockage de
-  la révocation dans Neo4j » : c'est acquis, `graph/identity_store.py` n'existe plus.
-- **À faire** : schéma `securite` (`groupe_publie`, index `(sub, publie_le)`, `client_index` **sur `core.client`**) ; vérification et enregistrement
-  dans **une seule transaction** avec `pg_advisory_xact_lock(hashtext(sub))` (défaut D5, course entre `check` et `release`) ; purge à 90 jours ;
-  pool `psycopg_pool` (défaut P2, remplace « une connexion par opération » de `StockagePg`, du journal d'audit et des autres magasins) ;
-  limite de débit par `sub` sur `/ask` (10 par minute, défaut D8) et file d'attente LLM bornée ; nouveau rôle PostgreSQL pour `sga_inference`.
-- **Principe de coexistence** : construire le nouveau détecteur **à côté** de `tools/inference.py` (bitsets, logique pure conservable),
-  sans toucher au pipeline actuel (`pep/pipeline.py`, 426 lignes) ; P6 le branchera. Le détecteur lit aujourd'hui les groupes dans l'ancienne
-  vue `v_clients_39_vars` via `tools/inference_pg.py` (rôle `sga_inference`) et l'historique dans Neo4j
-  (`graph/inference_store.py`, `GraphReleaseHistory`). Réutiliser l'algorithme (`0 < |A Δ B| < 15` refusé), changer le stockage.
-- **Critère de fin** : test de concurrence (deux requêtes simultanées formant une attaque par différence : une seule passe) et test de limite de débit.
-  100 % de branches sur le nouveau module pur ; suite d'intégration PostgreSQL pour le magasin.
-- **Rôle du module d'authentification à réutiliser** : `sga.auth.stockage_pg` (modèle de magasin PostgreSQL, traduction des `CHECK` en `ValueError`),
-  la suite de contrat `tests/integration/test_stockage_contrat.py` (même suite pour mémoire et PostgreSQL : à reproduire pour l'historique),
-  et `sga.auth.limite.LimiteDebit` (limite en mémoire à étendre ou à remplacer).
+**À savoir pour P6** :
+- Le nouveau détecteur n'est **branché nulle part** : P6 doit appeler `GardeInference.admettre(sub, groups_sql, audit_seq, now)` **avant**
+  de rendre les données, avec `SourceGroupesPg` et `HistoriquePg` (DSN `SGA_INFERENCE_DSN`), et refuser si le verdict n'est pas `ok`.
+  `groups_sql` doit renvoyer une ligne par groupe : le tableau des rangs `securite.client_index.idx` (joindre `copilot.client_360` par `id_client`).
+  L'`audit_seq` doit exister avant l'admission : P6 fixe l'ordre (entrée d'audit « requête admise » puis exécution).
+- `graph/inference_store.py` et `tools/inference*.py` restent pour l'ancien pipeline ; `sga.securite.admission` importe encore `sga.tools.inference`
+  (types, `find_conflict`) : **déplacer ce code pur** dans `sga.securite` quand `tools/inference.py` sera supprimé.
+- Aucun planificateur n'appelle `GardeInference.purger` (90 jours) : à brancher (tâche de démarrage ou commande).
+- La limite de débit et la file sont **en mémoire d'un seul processus** : lancer l'API avec un seul worker uvicorn, sinon les limites se multiplient.
+- Tests d'intégration : `make_db` ferme les pools (`sga.connexions.fermer_tout`) avant de supprimer la base ; tout nouveau test PostgreSQL doit en faire autant.
+- `uv sync` sous OneDrive : `UV_LINK_MODE=copy uv sync`, à relancer jusqu'à réussite.
 
 ## 6. Les phases suivantes (résumé, détail dans le plan)
 
@@ -166,7 +164,7 @@ la matrice actuelle dit non, ce qui bloque l'exemple « non-détenteurs d'éparg
 
 ## 8. Limites connues et dettes assumées
 
-- Authentification : limite de débit par IP en mémoire d'un seul processus ; une connexion PostgreSQL par opération (P4) ; pas de détection de rejeu
+- Authentification : limite de débit par IP en mémoire d'un seul processus ; pas de détection de rejeu
   d'un jeton de rafraîchissement ; pas de changement de mot de passe en libre-service ; une révocation par AUD **bloque** le compte
   (seule `python -m sga.iam reactiver` le rouvre).
 - PDP : le contexte « heure et canal » du rapport n'est pas implémenté (aucun besoin défini) ; la SoD S3 (choisir et fusionner une matrice) et S4 (créer un compte)

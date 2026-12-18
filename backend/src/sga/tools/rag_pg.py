@@ -14,6 +14,7 @@ from collections.abc import Sequence
 
 import psycopg
 
+from sga.connexions import connexion
 from sga.pdp import DocScope
 from sga.tools.rag import Doc, Embedder, Passage, chunk_text, vector_literal
 from sga.tools.rag_corpus import DOCS as _CORPUS
@@ -37,18 +38,17 @@ class PgPassageStore:
         self.dsn, self.role, self.timeout_ms = dsn, role, timeout_ms
 
     def search(self, scope: DocScope, vector: Sequence[float], limit: int) -> list[Passage]:
-        with psycopg.connect(self.dsn, connect_timeout=3) as conn:
-            conn.read_only = True
-            with conn.transaction():
-                conn.execute(f"SET LOCAL statement_timeout = {int(self.timeout_ms)}")
-                if self.role:
-                    conn.execute(f"SET LOCAL ROLE {self.role}")
-                conn.execute(
-                    "SELECT set_config('sga.rag_compartment', %s, true), "
-                    "set_config('sga.rag_max_rank', %s, true)",
-                    (str(int(scope.compartment)), str(int(scope.max_rank))),
-                )
-                rows = conn.execute(_SEARCH, {"v": vector_literal(vector), "n": limit}).fetchall()
+        with connexion(self.dsn) as conn, conn.transaction():
+            conn.execute("SET TRANSACTION READ ONLY")
+            conn.execute(f"SET LOCAL statement_timeout = {int(self.timeout_ms)}")
+            if self.role:
+                conn.execute(f"SET LOCAL ROLE {self.role}")
+            conn.execute(
+                "SELECT set_config('sga.rag_compartment', %s, true), "
+                "set_config('sga.rag_max_rank', %s, true)",
+                (str(int(scope.compartment)), str(int(scope.max_rank))),
+            )
+            rows = conn.execute(_SEARCH, {"v": vector_literal(vector), "n": limit}).fetchall()
         return [
             Passage(d, TITLES.get(d, d), o, text, comp, rk, float(s))
             for d, o, text, comp, rk, s in rows

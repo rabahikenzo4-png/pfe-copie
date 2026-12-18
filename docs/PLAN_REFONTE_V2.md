@@ -260,6 +260,19 @@ course entre vérification et enregistrement (défauts D5, D8, D9 et P2).
 **Critère de fin.** Test de concurrence : deux requêtes simultanées qui forment une attaque par différence,
 dont une seule passe. Test de la limite de débit.
 
+**Réalisé en P4 :** `infra/postgres/init/13_securite.sql` (`securite.client_index` sur `core.client`, `securite.groupe_publie`,
+index `(sub, publie_le)`), `sga.securite.admission` (`GardeInference.admettre` : verrou `pg_advisory_xact_lock(hashtext(sub))`,
+comparaison, enregistrement, dans une seule transaction), `sga.securite.historique_pg` (magasin et source de groupes),
+`sga.connexions` (pool `psycopg_pool` par DSN, utilisé par `StockagePg`, `PgAuditStore.append`, `PgPassageStore.search` et le
+nouveau magasin), `sga.securite.garde_ask` (10 requêtes par minute et par `sub`, `429 trop_de_requetes`) et
+`sga.securite.file_attente` (2 requêtes LLM actives, 8 en attente, 30 s ; `503 file_saturee`). Le test de concurrence échoue
+quand on retire le verrou (vérifié). 100 % de branches sur les trois modules purs ; magasin PostgreSQL exercé par la même suite
+de contrat que le magasin en mémoire. *Écarts au plan :* `graph/inference_store.py` n'est **pas** supprimé (l'ancien pipeline
+l'utilise encore : suppression en P6, avec le reste de l'ancien) ; la révocation avait déjà quitté Neo4j en P3 ; le nouveau
+détecteur n'est branché nulle part avant P6 (seuls `/ask` reçoit la limite et la file) ; le pool ne couvre ni les chargeurs ni
+les magasins supprimés en P6 (`executor`, `inference_pg`) ; la lecture du journal d'audit (`entries`) garde une connexion dédiée
+(flux long).
+
 ---
 
 ### P5 — Client LLM (mock, local, remote) et Tailscale

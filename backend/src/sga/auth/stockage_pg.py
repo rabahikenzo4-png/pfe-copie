@@ -1,17 +1,19 @@
 """Magasin PostgreSQL du schéma `iam` (rôle `sga_auth`). Même contrat que `StockageMemoire`.
 
-Une connexion par opération : le pool de connexions arrive en phase P4. Les contraintes SoD du
+Les connexions viennent du pool partagé (`sga.connexions`, P4). Les contraintes SoD du
 schéma (`CHECK revoque_par <> sub`, `CHECK revu_par <> sub_revu`) deviennent des `ValueError`,
 comme dans la version en mémoire. Exercé par les tests d'intégration, avec la même suite.
 """
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
 from datetime import datetime, timedelta
 
 import psycopg
 
 from sga.auth.modele import Compte, Revue
+from sga.connexions import connexion
 from sga.pdp.acces.matrice import Poste
 
 _COLONNES = (
@@ -25,8 +27,8 @@ class StockagePg:
     def __init__(self, dsn: str) -> None:
         self.dsn = dsn
 
-    def _connexion(self) -> psycopg.Connection:
-        return psycopg.connect(self.dsn)
+    def _connexion(self) -> AbstractContextManager[psycopg.Connection]:
+        return connexion(self.dsn)
 
     # --- lecture ---------------------------------------------------------------------------------
     def compte(self, sub: str) -> Compte | None:

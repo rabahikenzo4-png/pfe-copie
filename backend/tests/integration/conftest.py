@@ -10,7 +10,7 @@ INIT = Path(__file__).resolve().parents[3] / "infra" / "postgres" / "init"
 SQL_FILES = [
     "01_schema.sql", "02_view.sql", "03_roles.sql", "04_ref_colonnes.sql", "06_audit.sql",
     "07_rag_inference.sql", "09_schema_normalise.sql", "10_ref_donnees.sql", "11_client_360.sql",
-    "12_iam.sql",
+    "12_iam.sql", "13_securite.sql",
 ]  # fmt: skip
 N = 300
 
@@ -88,5 +88,8 @@ def make_db(pg_admin_dsn):
         return dsn
 
     yield make
+    from sga.connexions import fermer_tout
+
+    fermer_tout()  # les pools de ces bases doivent être fermés avant leur suppression
     for name in created:
         _drop_db(pg_admin_dsn, name)

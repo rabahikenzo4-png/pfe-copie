@@ -148,7 +148,10 @@ def normalise_hash(ds: DatasetNormalise) -> str:
 
 
 def load_normalise(ds: DatasetNormalise, dsn: str, truncate: bool = False) -> bool:
-    """Charge `core.*` puis rafraîchit `copilot.client_360`. False si la base est déjà peuplée."""
+    """Charge `core.*`, rafraîchit `copilot.client_360` et `securite.client_index`.
+
+    Retourne False si la base est déjà peuplée.
+    """
     import psycopg
 
     with psycopg.connect(dsn) as conn:
@@ -164,4 +167,5 @@ def load_normalise(ds: DatasetNormalise, dsn: str, truncate: bool = False) -> bo
         else:
             loaded = True
         conn.execute("SELECT copilot.rafraichir_client_360()")
+        conn.execute("SELECT securite.rafraichir_client_index()")  # rangs anti-inférence (P4)
     return loaded

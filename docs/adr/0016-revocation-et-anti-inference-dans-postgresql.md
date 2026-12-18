@@ -12,5 +12,15 @@
 - Une panne de Neo4j ne bloque plus l'authentification ni la révocation.
 - Limite de débit par `sub` (D8) et file d'attente LLM bornée.
 
+## Mise en œuvre (P4, 2026-12-18)
+- `securite.client_index` porte sur `core.client` ; `securite.rafraichir_client_index()` (SECURITY DEFINER, rôle chargeur) ajoute
+  les nouveaux clients sans changer les rangs existants. Les groupes sont stockés en `bytea` (bitset petit-boutiste).
+- `GardeInference.admettre` calcule les groupes hors verrou, puis, dans une transaction verrouillée par utilisateur, compare et
+  enregistre. Un groupe admis est enregistré tout de suite : si l'exécution échoue ensuite, l'historique est plus strict que
+  nécessaire, jamais plus laxiste. Toute panne (base, délai de verrou de 3 s) refuse sans rien écrire.
+- Le rôle `sga_inference` lit rangs et vue, lit, écrit et purge l'historique ; il ne modifie ni les rangs ni les données.
+- Limite de débit par `sub` en mémoire d'un seul processus (comme celle de la connexion) ; file d'attente LLM idem.
+- Purge : `GardeInference.purger(now)` (tous utilisateurs, 90 jours). Aucun planificateur ne l'appelle encore : à brancher en P6.
+
 ## Conséquences
 Test de concurrence obligatoire (deux requêtes simultanées du même utilisateur ne peuvent pas se croiser).
