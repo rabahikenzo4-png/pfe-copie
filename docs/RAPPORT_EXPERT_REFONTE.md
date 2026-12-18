@@ -1,5 +1,8 @@
 # Rapport d'expertise : refonte du Copilot Business Sécurisé (SGA)
 
+> **Remplacé par `docs/RAPPORT_EXPERT_REFONTE_2.md` (2026-12-18).** Conservé pour la traçabilité des ADR
+> 0012 à 0020. La version 2 supprime midPoint, Keycloak et la famille ADM, et ajoute la stratégie portable et station.
+
 > **Objet.** Ce document réunit ce qu'il faut savoir pour lancer la refonte sans incohérence :
 > les défauts à corriger, les incohérences et les décisions qui les règlent, les familles et les postes,
 > le découpage de la base, le graphe de connaissances, l'optimiseur, le RAG, l'IAM et les interfaces.

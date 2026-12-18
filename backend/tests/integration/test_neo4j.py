@@ -109,7 +109,7 @@ def test_reconstruction_depuis_le_journal_ignore_les_autres_evenements(driver, c
     for cols in (["age"], ["wilaya"]):
         payload = payload_for(Role.DATA_SCIENTIST, sub, cols)
         audit.append(sub, "Data_Scientist", "pdp_decision", payload)
-    audit.append("midpoint", "systeme", "rh_event", {"x": 1})  # non-décision : ignoré
+    audit.append("systeme", "systeme", "evenement_technique", {"x": 1})  # non-décision : ignoré
     entries = [replace(e, seq=TEST_SEQ + 10 + e.seq) for e in audit.entries()]  # hors chaîne réelle
     history = GraphHistory(driver)
     assert history.rebuild(entries) == 2

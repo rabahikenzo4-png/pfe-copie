@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sga.local/contrats/catalogue.schema.json",
+  "title": "Catalogue des données (policy/catalogue.yaml)",
+  "description": "Source de vérité des colonnes, de leur groupe et de leur sensibilité (rapport v2, partie 3.3). Lu par P1 (schéma), P2 (PDP), P6 (graphe, compilateur) et P7 (optimiseur).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "groupes", "colonnes"],
+  "properties": {
+    "version": {"type": "integer", "minimum": 1},
+    "groupes": {
+      "type": "object",
+      "description": "Les 8 groupes de colonnes, tous obligatoires.",
+      "additionalProperties": false,
+      "required": ["IDENTIFIANT", "QUASI_ID", "REFERENTIEL", "ACTIVITE", "PRODUITS", "SCORE_ATTRITION", "SCORES_APPETENCE", "FLUX"],
+      "patternProperties": {
+        "^[A-Z_]+$": {"$ref": "#/$defs/groupe"}
+      }
+    },
+    "colonnes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/colonne"}
+    }
+  },
+  "$defs": {
+    "nom_groupe": {
+      "enum": ["IDENTIFIANT", "QUASI_ID", "REFERENTIEL", "ACTIVITE", "PRODUITS", "SCORE_ATTRITION", "SCORES_APPETENCE", "FLUX"]
+    },
+    "mode": {
+      "enum": ["REFUSE", "AGREGE", "GENERALISE", "PSEUDONYMISE", "CLAIR", "EXPORT_FINALISE"]
+    },
+    "groupe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["libelle", "rang", "modes_applicables"],
+      "properties": {
+        "libelle": {"type": "string", "minLength": 1},
+        "rang": {
+          "description": "Sensibilité de 1 (Faible) à 4 (Sensible). null = hors rang (IDENTIFIANT, stocké à part).",
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 4
+        },
+        "modes_applicables": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/mode"}
+        }
+      }
+    },
+    "colonne": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nom", "table", "type", "groupe", "libelle"],
+      "properties": {
+        "nom": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "table": {
+          "description": "Table ou vue où la colonne se lit. Les colonnes pivotées (détention, scores, flux) se lisent dans copilot.client_360 ; leur table d'origine est dans `source`.",
+          "type": "string",
+          "pattern": "^(core|ref|copilot)\\.[a-z][a-z0-9_]*$"
+        },
+        "source": {"type": "string", "pattern": "^(core|ref)\\.[a-z][a-z0-9_]*$"},
+        "type": {"enum": ["entier", "decimal", "texte", "date", "booleen"]},
+        "groupe": {"$ref": "#/$defs/nom_groupe"},
+        "libelle": {"type": "string", "minLength": 1},
+        "description": {"type": "string"},
+        "produit": {
+          "description": "Code produit (ref.produit) pour les colonnes propres à un produit : détention, score d'appétence.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "generalisation": {
+          "description": "Généralisation appliquée en mode GENERALISE.",
+          "enum": ["tranche_age_10", "annee", "wilaya"]
+        }
+      }
+    }
+  }
+}

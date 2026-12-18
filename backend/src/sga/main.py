@@ -7,11 +7,10 @@ from typing import Annotated, Any
 from fastapi import Depends, FastAPI
 from pydantic import BaseModel, Field
 
-from sga.iam.hr_service import MAX_TEXT, HrService
 from sga.iam.models import Identity
-from sga.pep.entry import current_identity, hr_authority
+from sga.pep.entry import current_identity
 from sga.pep.pipeline import MAX_QUESTION, CopilotPipeline
-from sga.pep.wiring import get_hr_service, get_pipeline
+from sga.pep.wiring import get_pipeline
 from sga.settings import get_settings
 
 
@@ -55,16 +54,3 @@ def ask(
     """Seul point d'entrée du Copilot : l'identité vient du jeton, jamais du corps de requête."""
     return pipeline.ask(identity, body.question).to_dict()
 
-
-class HrInstruction(BaseModel):
-    text: str = Field(min_length=1, max_length=MAX_TEXT)
-
-
-@app.post("/hr/instructions")
-def hr_instruction(
-    body: HrInstruction,
-    authority: Annotated[str, Depends(hr_authority)],
-    service: Annotated[HrService, Depends(get_hr_service)],
-) -> dict[str, Any]:
-    """Instruction RH en langage naturel. Réservé au compte de service `sga-hr`."""
-    return service.handle(body.text).to_dict()

@@ -1,6 +1,7 @@
 # ADR 0005 — Realm Keycloak `sga` et contrat des claims
 
-**Statut :** accepté (Phase 2)
+**Statut :** remplacé par l'ADR 0019 (2026-12-18, refonte v2 : Keycloak supprimé, claims `famille`, `poste`, `produit`, `valid_until`).
+*Ancien statut : accepté (Phase 2).*
 
 ## Décision
 - Realm `sga`, importé depuis `infra/keycloak/realm-sga.json` (5 utilisateurs synthétiques, un par profil du cahier, section 6).

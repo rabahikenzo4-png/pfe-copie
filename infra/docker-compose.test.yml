@@ -1,7 +1,0 @@
-# Surcharge réservée à la CI et aux tests d'intégration (D7) : importe le realm de TEST, qui ajoute
-# les clients `sga-test` à mot de passe direct et `sslRequired: none`. Ne jamais l'utiliser en démo.
-#   docker compose -f docker-compose.yml -f docker-compose.test.yml --profile light up -d keycloak neo4j
-services:
-  keycloak:
-    volumes:
-      - ./keycloak/realm-sga-test.json:/opt/keycloak/data/import/realm-sga.json:ro

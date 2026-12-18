@@ -1,6 +1,3 @@
-import json
-from pathlib import Path
-
 from sga.graph import seed
 from sga.iam.models import ROLE_DIRECTION, ROLE_MLS, Role
 from sga.pdp import DEFAULT_CATALOG, DEFAULT_POLICY
@@ -8,12 +5,6 @@ from sga.pdp.model import Access
 from sga.synthetic.columns import COLUMN_NAMES
 
 from ..pdp.helpers import ident
-
-REALM = json.loads(
-    (Path(__file__).resolve().parents[3] / "infra" / "keycloak" / "realm-sga.json").read_text(
-        encoding="utf-8"
-    )
-)
 
 
 def test_seed_cypher_commite_est_a_jour():
@@ -48,11 +39,9 @@ def test_projection_identique_a_la_politique_pour_les_195_couples():
     assert not [k for k in edges if k[0] in ("Data_Engineer", "Auditeur_Interne")]
 
 
-def test_roles_et_directions_conformes_au_realm_keycloak():
-    users = {u["attributes"]["role"][0]: u["attributes"] for u in REALM["users"]}
+def test_roles_et_directions_conformes_aux_modeles_iam():
     for role in Role:
-        assert users[role.value]["mls"] == [ROLE_MLS[role].value]
-        assert users[role.value]["direction"] == [ROLE_DIRECTION[role]]
+        assert role in ROLE_MLS
         assert ident(role).direction == ROLE_DIRECTION[role]
     rows = {r["name"]: r for r in seed.role_rows()}
     assert rows["Data_Scientist"]["clearance_rank"] == 3

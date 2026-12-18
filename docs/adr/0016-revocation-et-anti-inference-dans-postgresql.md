@@ -1,7 +1,7 @@
 # ADR 0016 — Révocation et historique anti-inférence dans PostgreSQL
 
 **Statut :** proposé (2026-12-11, étape 0 de la refonte) — **à valider par l'encadrante avant l'étape 1**.
-**Référence :** `docs/RAPPORT_EXPERT_REFONTE.md`, parties 5.5 et 12.1 (D5, D9).
+**Référence :** `docs/RAPPORT_EXPERT_REFONTE_2.md`, parties 5.5 et 12.1 (D5, D9).
 **Modifie** les ADR 0010 (décision 2) et 0011.
 
 ## Décision

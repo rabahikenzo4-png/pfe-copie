@@ -1,0 +1,50 @@
+# Exemple conforme à policy/schemas/catalogue.schema.json (une colonne ou deux par groupe).
+# Le catalogue complet est écrit en phase P1.1 (policy/catalogue.yaml), après les réponses de
+# l'encadrante sur « Engagement » (question 4) et sur client actif et CSM (question 5).
+version: 1
+
+groupes:
+  IDENTIFIANT:
+    libelle: Identifiant direct
+    rang: null                       # hors rang : stocké à part (core.client_identite)
+    modes_applicables: [REFUSE, PSEUDONYMISE, EXPORT_FINALISE]
+  QUASI_ID:
+    libelle: Quasi-identifiants
+    rang: 2
+    modes_applicables: [REFUSE, AGREGE, GENERALISE]
+  REFERENTIEL:
+    libelle: Référentiels client
+    rang: 1
+    modes_applicables: [REFUSE, AGREGE, CLAIR]
+  ACTIVITE:
+    libelle: Activité calculée
+    rang: 1
+    modes_applicables: [REFUSE, AGREGE, CLAIR]
+  PRODUITS:
+    libelle: Détention de produits
+    rang: 2
+    modes_applicables: [REFUSE, AGREGE, CLAIR]
+  SCORE_ATTRITION:
+    libelle: Score d'attrition
+    rang: 3
+    modes_applicables: [REFUSE, AGREGE, CLAIR]
+  SCORES_APPETENCE:
+    libelle: Scores d'appétence
+    rang: 3
+    modes_applicables: [REFUSE, AGREGE, CLAIR]
+  FLUX:
+    libelle: Flux mensuels
+    rang: 4
+    modes_applicables: [REFUSE, AGREGE, CLAIR]
+
+colonnes:
+  - {nom: radical, table: core.client_identite, type: texte, groupe: IDENTIFIANT, libelle: Radical client}
+  - {nom: age, table: core.client, type: entier, groupe: QUASI_ID, libelle: Âge, generalisation: tranche_age_10}
+  - {nom: date_entree_relation, table: core.client, type: date, groupe: QUASI_ID, libelle: Date d'entrée en relation, generalisation: annee}
+  - {nom: code_agence, table: core.client, type: texte, groupe: QUASI_ID, libelle: Agence, generalisation: wilaya}
+  - {nom: id_segment, table: core.client, type: entier, groupe: REFERENTIEL, libelle: Segment}
+  - {nom: top_client_actif, table: copilot.client_360, source: core.mouvement_mensuel, type: booleen, groupe: ACTIVITE, libelle: Client actif}
+  - {nom: detient_epargne, table: copilot.client_360, source: core.client_produit, type: booleen, groupe: PRODUITS, libelle: Détient l'épargne, produit: epargne}
+  - {nom: score_attrition, table: copilot.client_360, source: core.client_score, type: decimal, groupe: SCORE_ATTRITION, libelle: Score d'attrition}
+  - {nom: score_appetence_epargne, table: copilot.client_360, source: core.client_score, type: decimal, groupe: SCORES_APPETENCE, libelle: Appétence épargne, produit: epargne}
+  - {nom: debit_montant, table: copilot.client_360, source: core.mouvement_mensuel, type: decimal, groupe: FLUX, libelle: Montant des débits du mois}

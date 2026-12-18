@@ -1,4 +1,7 @@
-"""Modèles d'identité issus du jeton Keycloak (cahier des charges, section 6)."""
+"""Modèles d'identité issus du jeton (5 profils du cahier, section 6).
+
+Transitoire : la phase P3 remplace les rôles par famille, poste et produit (ADR 0012 et 0019).
+"""
 
 from __future__ import annotations
 

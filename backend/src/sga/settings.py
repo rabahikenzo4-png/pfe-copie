@@ -104,16 +104,6 @@ class Settings:
     rag_dsn: str
     neo4j_password: str
     pseudo_hmac_key: str  # clé HMAC du pseudonyme du radical (D4)
-    midpoint_password: str | None = None  # famille « RH » : facultative en profil light
-    provisioning_secret: str | None = None
-
-    def require_hr(self) -> tuple[str, str]:
-        """Secrets du service RH ; erreur explicite s'ils manquent (le reste de l'API démarre)."""
-        if not (self.midpoint_password and self.provisioning_secret):
-            raise SettingsError(
-                ["SGA_MIDPOINT_PASSWORD et SGA_PROVISIONING_SECRET sont requis pour le service RH"]
-            )
-        return self.midpoint_password, self.provisioning_secret
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
@@ -125,10 +115,6 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     key = _check_secret(env, "SGA_PSEUDO_HMAC_KEY", problems, min_length=MIN_HMAC_KEY_LENGTH)
     if key is not None and not _KEY_ALPHABET.match(key):
         problems.append("SGA_PSEUDO_HMAC_KEY : caractères autorisés = A-Z a-z 0-9 _ - (base64 URL)")
-    midpoint = provisioning = None
-    if env.get("SGA_MIDPOINT_PASSWORD") or env.get("SGA_PROVISIONING_SECRET"):
-        midpoint = _check_secret(env, "SGA_MIDPOINT_PASSWORD", problems)
-        provisioning = _check_secret(env, "SGA_PROVISIONING_SECRET", problems)
     if problems:
         raise SettingsError(problems)
     assert neo4j and key  # noqa: S101 - garanti par l'absence de problème
@@ -136,8 +122,6 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         **dsns,  # type: ignore[arg-type]
         neo4j_password=neo4j,
         pseudo_hmac_key=key,
-        midpoint_password=midpoint,
-        provisioning_secret=provisioning,
     )
 
 
@@ -148,7 +132,7 @@ def get_settings() -> Settings:
 
 
 def require_secret(name: str, env: Mapping[str, str] | None = None) -> str:
-    """Un seul secret obligatoire (outils hors API : bootstrap, graphe, réconciliation)."""
+    """Un seul secret obligatoire (outils hors API : graphe, audit)."""
     problems: list[str] = []
     value = _check_secret(os.environ if env is None else env, name, problems)
     if problems:
@@ -175,11 +159,7 @@ _ROLE_PASSWORDS = {
     "SGA_RAG_READER_PASSWORD": "sga_rag_reader",
     "SGA_RAG_WRITER_PASSWORD": "sga_rag_writer",
 }
-_PLAIN = (
-    "POSTGRES_PASSWORD", "SGA_MIDPOINT_DB_PASSWORD", "SGA_MIDPOINT_ADMIN_PASSWORD",
-    "SGA_NEO4J_PASSWORD", "KEYCLOAK_ADMIN_PASSWORD", "SGA_KC_USER_PASSWORD",
-    "SGA_HR_CLIENT_SECRET", "SGA_PROVISIONING_SECRET",
-)  # fmt: skip
+_PLAIN = ("POSTGRES_PASSWORD", "SGA_NEO4J_PASSWORD")
 # DSN de l'API (hôte) -> variable du mot de passe de son rôle.
 _DSN_PASSWORDS = {
     "SGA_APP_READER_DSN": "SGA_APP_READER_PASSWORD",
@@ -192,12 +172,12 @@ _DSN_PASSWORDS = {
 def generate_env() -> dict[str, str]:
     """Toutes les variables secrètes, générées. Les DSN de l'hôte sont déduits des mots de passe."""
     values = {name: token() for name in (*_ROLE_PASSWORDS, *_PLAIN)}
-    values["SGA_MIDPOINT_PASSWORD"] = values["SGA_MIDPOINT_ADMIN_PASSWORD"]
     raw_key = base64.urlsafe_b64encode(secrets.token_bytes(32))
     values["SGA_PSEUDO_HMAC_KEY"] = raw_key.decode().rstrip("=")
+    # 127.0.0.1 et non localhost : sous Windows, localhost vise d'abord ::1 (non publié).
     for dsn_var, password_var in _DSN_PASSWORDS.items():
         role = _ROLE_PASSWORDS[password_var]
-        values[dsn_var] = f"postgresql://{role}:{values[password_var]}@localhost:5432/{_DB}"
+        values[dsn_var] = f"postgresql://{role}:{values[password_var]}@127.0.0.1:5432/{_DB}"
     return values
 
 

@@ -1,0 +1,87 @@
+# Exemple conforme à policy/schemas/matrice.schema.json.
+# Il reprend la matrice cible du rapport v2 (parties 3.2 et 3.5) : la phase P2.1 le copie en
+# policy/matrice.yaml après les réponses de l'encadrante (questions 2 et 6).
+version: 1
+k_anonymat: 15
+
+familles:
+  DIR: {libelle: Direction et Pilotage, habilitation: 4, finalites: [pilotage]}
+  MKT: {libelle: Marketing et Fidélisation, habilitation: 3, finalites: [pilotage, campagne]}
+  PRD: {libelle: Produits et Digital, habilitation: 3, finalites: [pilotage]}
+  DAT: {libelle: Études et Data, habilitation: 4, finalites: [etude]}
+  AUD: {libelle: Conformité et Audit, habilitation: 0, finalites: []}
+
+postes:
+  # DIR
+  - {code: DIR_RETAIL, libelle: Directeur Retail, famille: DIR}
+  - {code: DIR_MARKETING, libelle: Directeur Marketing, famille: DIR}
+  - {code: CONTROLEUR_GESTION_COM, libelle: Contrôleur de gestion commerciale, famille: DIR}
+  - {code: RESP_ANIMATION_COM, libelle: Responsable animation commerciale, famille: DIR}
+  # MKT
+  - {code: RESP_CRM, libelle: Responsable CRM, famille: MKT}
+  - {code: CHARGE_CAMPAGNES, libelle: Chargé de campagnes, famille: MKT}
+  - {code: RESP_SEGMENTATION, libelle: Responsable segmentation, famille: MKT}
+  - {code: RESP_RETENTION, libelle: Responsable rétention, famille: MKT}
+  # PRD : le produit est la portée ABAC du poste
+  - {code: CDP_EPARGNE, libelle: Chef de produit Épargne, famille: PRD, produit: epargne}
+  - {code: CDP_PPI, libelle: Chef de produit Crédit PPI, famille: PRD, produit: ppi}
+  - {code: CDP_PPO, libelle: Chef de produit Crédit PPO, famille: PRD, produit: ppo}
+  - {code: CDP_MOTO, libelle: Chef de produit Crédit moto, famille: PRD, produit: moto}
+  - {code: CDP_LOCATION, libelle: Chef de produit Location, famille: PRD, produit: location}
+  - {code: CDP_CARTE, libelle: Chef de produit Carte, famille: PRD, produit: carte}
+  - {code: CDP_PACK, libelle: Chef de produit Pack, famille: PRD, produit: pack}
+  - {code: RESP_DIGITAL, libelle: Responsable banque digitale, famille: PRD, produit: appli}
+  # DAT
+  - {code: DATA_ANALYST, libelle: Data analyst, famille: DAT}
+  - {code: CHARGE_ETUDES_MKT, libelle: Chargé d'études marketing, famille: DAT}
+  # AUD
+  - {code: DPO, libelle: Délégué à la protection des données, famille: AUD}
+  - {code: RESP_CONFORMITE, libelle: Responsable conformité, famille: AUD}
+  - {code: RSSI, libelle: Responsable de la sécurité des systèmes d'information, famille: AUD}
+
+acces:
+  DIR:
+    IDENTIFIANT: REFUSE
+    QUASI_ID: AGREGE
+    REFERENTIEL: AGREGE
+    ACTIVITE: AGREGE
+    PRODUITS: AGREGE
+    SCORE_ATTRITION: AGREGE
+    SCORES_APPETENCE: AGREGE
+    FLUX: AGREGE
+  MKT:
+    IDENTIFIANT: EXPORT_FINALISE
+    QUASI_ID: {mode: AGREGE, export: true}       # tranche d'âge et wilaya dans l'export
+    REFERENTIEL: AGREGE
+    ACTIVITE: AGREGE
+    PRODUITS: AGREGE
+    SCORE_ATTRITION: {mode: AGREGE, export: true}
+    SCORES_APPETENCE: {mode: AGREGE, export: true}
+    FLUX: REFUSE                                  # « sans montants »
+  PRD:
+    IDENTIFIANT: REFUSE
+    QUASI_ID: AGREGE
+    REFERENTIEL: AGREGE
+    ACTIVITE: AGREGE
+    PRODUITS: AGREGE                              # tous produits : ventes croisées
+    SCORE_ATTRITION: AGREGE
+    SCORES_APPETENCE: {mode: AGREGE, portee: produit_du_poste}
+    FLUX: REFUSE
+  DAT:
+    IDENTIFIANT: PSEUDONYMISE
+    QUASI_ID: GENERALISE
+    REFERENTIEL: CLAIR
+    ACTIVITE: CLAIR
+    PRODUITS: CLAIR
+    SCORE_ATTRITION: CLAIR
+    SCORES_APPETENCE: CLAIR
+    FLUX: CLAIR
+  AUD:
+    IDENTIFIANT: REFUSE
+    QUASI_ID: REFUSE
+    REFERENTIEL: REFUSE
+    ACTIVITE: REFUSE
+    PRODUITS: REFUSE
+    SCORE_ATTRITION: REFUSE
+    SCORES_APPETENCE: REFUSE
+    FLUX: REFUSE

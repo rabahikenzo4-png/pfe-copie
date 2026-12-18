@@ -1,12 +1,12 @@
 # ADR 0014 — Schéma normalisé, isolement de l'identifiant, vue matérialisée
 
 **Statut :** proposé (2026-12-11, étape 0 de la refonte) — **à valider par l'encadrante avant l'étape 1**.
-**Référence :** `docs/RAPPORT_EXPERT_REFONTE.md`, partie 5.
+**Référence :** `docs/RAPPORT_EXPERT_REFONTE_2.md`, partie 5.
 **Remplace** l'ADR 0003 (schéma long + vue T1 des 39 variables).
 
 ## Décision
-- Schémas PostgreSQL : `ref` (référentiels), `core` (données client normalisées), `copilot` (vue matérialisée), `iam` (miroir midPoint,
-  registre de révocation), `securite` (historique anti-inférence, `client_index`), `mkt` (campagnes, exports), `audit` (journal chaîné).
+- Schémas PostgreSQL : `ref` (référentiels), `core` (données client normalisées), `copilot` (vue matérialisée), `iam` (postes, utilisateurs,
+  sessions, registre de révocation, revue des accès ; ADR 0019), `securite` (historique anti-inférence, `client_index`), `mkt` (campagnes, exports), `audit` (journal chaîné).
 - L'identifiant direct (`radical`) est **isolé** dans `core.client_identite` ; seule la fonction d'export et la fonction HMAC y accèdent.
 - Produits, scores et mouvements en **format long** (`client_produit`, `client_score`, `mouvement_mensuel`).
   `top_client_actif` et `top_csm` sont **calculés** (plus stockés). `libelle_profil_sga` devient `categorie_client`.

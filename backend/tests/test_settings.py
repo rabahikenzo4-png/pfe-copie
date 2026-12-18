@@ -15,7 +15,7 @@ def test_un_env_genere_est_accepte():
     for _ in range(50):
         loaded = load_settings(generate_env())
         assert len(loaded.pseudo_hmac_key) >= s.MIN_HMAC_KEY_LENGTH
-        assert loaded.midpoint_password and loaded.provisioning_secret
+        assert set(generate_env()) >= {"POSTGRES_PASSWORD", "SGA_NEO4J_PASSWORD"}
 
 
 def test_variables_absentes_toutes_signalees():
@@ -55,18 +55,10 @@ def test_cle_hmac_trop_courte_ou_caracteres_interdits():
         load_settings(valid_env() | {"SGA_PSEUDO_HMAC_KEY": "Ab1" * 8 + "'; DROP TABLE x; --Zk9"})
 
 
-def test_groupe_rh_facultatif_mais_valide_sil_est_present():
-    env = valid_env()
-    for var in ("SGA_MIDPOINT_PASSWORD", "SGA_PROVISIONING_SECRET"):
-        del env[var]
-    light = load_settings(env)
-    assert light.midpoint_password is None
-    with pytest.raises(SettingsError, match="service RH"):
-        light.require_hr()
-    with pytest.raises(SettingsError, match="SGA_PROVISIONING_SECRET"):
-        load_settings(env | {"SGA_MIDPOINT_PASSWORD": "x" * 20 + "Qz"})
-    full = load_settings(valid_env())
-    assert full.require_hr() == (full.midpoint_password, full.provisioning_secret)
+def test_plus_aucun_secret_keycloak_ni_midpoint():
+    names = " ".join(generate_env())
+    for fragment in ("MIDPOINT", "KEYCLOAK", "_KC_", "HR_CLIENT", "PROVISIONING"):
+        assert fragment not in names
 
 
 def test_require_secret():
@@ -137,3 +129,9 @@ def test_cli_check_et_usage(monkeypatch, capsys):
         monkeypatch.setenv(var, value)
     assert s.main(["check"]) == 0
     assert s.main([]) == 2
+
+def test_dsn_generes_en_ipv4_explicite():
+    # Docker ne publie que sur 127.0.0.1 ; "localhost" peut viser ::1 sous Windows et bloquer.
+    for var, dsn in generate_env().items():
+        if var.endswith("_DSN"):
+            assert "@127.0.0.1:5432/" in dsn, var

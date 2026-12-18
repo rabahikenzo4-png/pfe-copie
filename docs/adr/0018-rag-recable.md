@@ -1,7 +1,7 @@
 # ADR 0018 — RAG recâblé : corpus, étiquetage par famille, recherche hybride, seuil
 
 **Statut :** proposé (2026-12-11, étape 0 de la refonte) — **à valider par l'encadrante avant l'étape 1**.
-**Référence :** `docs/RAPPORT_EXPERT_REFONTE.md`, partie 9.
+**Référence :** `docs/RAPPORT_EXPERT_REFONTE_2.md`, partie 9.
 **Remplace** la décision 3 de l'ADR 0010.
 
 ## Décision

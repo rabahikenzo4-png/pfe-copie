@@ -1,7 +1,7 @@
 # ADR 0013 — Modèle de sécurité : RBAC, ABAC, MLS, UCON, SoD, k-anonymat, anti-inférence
 
 **Statut :** proposé (2026-12-11, étape 0 de la refonte) — **à valider par l'encadrante avant l'étape 1**.
-**Référence :** `docs/RAPPORT_EXPERT_REFONTE.md`, parties 4 et 12.1 (D1, D2, D3, D4).
+**Référence :** `docs/RAPPORT_EXPERT_REFONTE_2.md`, parties 4 et 12.1 (D1, D2, D3, D4).
 **Complète** l'ADR 0006.
 
 ## Décision
@@ -26,8 +26,8 @@ Chaque modèle s'appuie sur une information différente :
   clé `SGA_PSEUDO_HMAC_KEY` (≥ 32 caractères), jamais présente dans `display_sql`, `cohort_sql` ni `groups_sql`. Rotation : changer la
   clé change tous les pseudonymes ; ils ne sont stockés nulle part, donc aucune migration.
 - **D6** : ports publiés sur `127.0.0.1` seulement ; conteneur de l'API non-root (`USER app`) avec une vraie commande `uvicorn`.
-- **D7** : realm Keycloak livré sans client de test ni `sslRequired: none` ; ces éléments sont dans `realm-sga-test.json`, chargé
-  uniquement par `docker-compose.test.yml` (CI).
+- **D7** (adapté en v2) : Keycloak est supprimé (ADR 0019). Le risque devient un accès de démonstration actif hors
+  développement : le sélecteur de profils n'existe que si `SGA_ENV=dev` (phase P3).
 
 ## Reste à faire (étapes suivantes)
 D2 (k sur les clients distincts, généralisation) et D5 (verrou entre `check` et `release`) : étape 2. D8 (limite de débit) : étape 2.

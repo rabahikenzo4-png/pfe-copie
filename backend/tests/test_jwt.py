@@ -56,7 +56,7 @@ def test_confusion_hs256_refusee(verifier):
 
 
 def test_mauvais_issuer_et_audience(verifier, keys):
-    _refuse(verifier, make_token(keys.private, make_claims(iss="http://evil/realms/sga")),
+    _refuse(verifier, make_token(keys.private, make_claims(iss="http://evil/sga-api")),
             "invalid_token")  # fmt: skip
     _refuse(verifier, make_token(keys.private, make_claims(aud="autre-api")), "invalid_token")
 

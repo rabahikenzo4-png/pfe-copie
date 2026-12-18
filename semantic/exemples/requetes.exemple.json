@@ -1,0 +1,25 @@
+[
+  {
+    "question": "Taux de détention de l'épargne par wilaya et par segment, pour les clients à fort risque d'attrition",
+    "requete": {
+      "outil": "donnees",
+      "indicateurs": [{"nom": "taux_detention", "produit": "epargne"}],
+      "dimensions": ["wilaya", "segment"],
+      "filtres": [{"champ": "score_attrition", "op": ">", "valeur": 0.7}],
+      "tri": {"champ": "taux_detention", "sens": "desc"},
+      "limite": 20,
+      "graphique": "barres"
+    }
+  },
+  {
+    "question": "Comment monte-t-on une campagne de ciblage ?",
+    "requete": {
+      "outil": "document",
+      "question_documentaire": "procédure de montage d'une campagne de ciblage"
+    }
+  },
+  {
+    "question": "Quel temps fera-t-il demain à Oran ?",
+    "requete": {"outil": "hors_perimetre"}
+  }
+]

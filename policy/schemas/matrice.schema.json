@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sga.local/contrats/matrice.schema.json",
+  "title": "Matrice d'accès (policy/matrice.yaml)",
+  "description": "Familles, habilitations, postes, finalités et modes d'accès famille × groupe (rapport v2, parties 3.2, 3.5 et 4). Lu par P2 (PDP), P3 (postes), P6 (graphe) et P7 (optimiseur, qui en propose de nouvelles versions).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "k_anonymat", "familles", "postes", "acces"],
+  "properties": {
+    "version": {"type": "integer", "minimum": 1},
+    "k_anonymat": {
+      "description": "Taille minimale d'un groupe publié (clients distincts).",
+      "type": "integer",
+      "minimum": 15
+    },
+    "familles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["DIR", "MKT", "PRD", "DAT", "AUD"],
+      "properties": {
+        "DIR": {"$ref": "#/$defs/famille"},
+        "MKT": {"$ref": "#/$defs/famille"},
+        "PRD": {"$ref": "#/$defs/famille"},
+        "DAT": {"$ref": "#/$defs/famille"},
+        "AUD": {"$ref": "#/$defs/famille"}
+      }
+    },
+    "postes": {
+      "type": "array",
+      "minItems": 5,
+      "items": {"$ref": "#/$defs/poste"}
+    },
+    "acces": {
+      "description": "Mode par famille et par groupe : les 5 familles et les 8 groupes sont obligatoires.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["DIR", "MKT", "PRD", "DAT", "AUD"],
+      "properties": {
+        "DIR": {"$ref": "#/$defs/ligne_acces"},
+        "MKT": {"$ref": "#/$defs/ligne_acces"},
+        "PRD": {"$ref": "#/$defs/ligne_acces"},
+        "DAT": {"$ref": "#/$defs/ligne_acces"},
+        "AUD": {"$ref": "#/$defs/ligne_acces"}
+      }
+    }
+  },
+  "$defs": {
+    "code_famille": {"enum": ["DIR", "MKT", "PRD", "DAT", "AUD"]},
+    "finalite": {"enum": ["campagne", "etude", "pilotage"]},
+    "mode": {"enum": ["REFUSE", "AGREGE", "GENERALISE", "PSEUDONYMISE", "CLAIR", "EXPORT_FINALISE"]},
+    "famille": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["libelle", "habilitation", "finalites"],
+      "properties": {
+        "libelle": {"type": "string", "minLength": 1},
+        "habilitation": {"type": "integer", "minimum": 0, "maximum": 4},
+        "finalites": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/finalite"}
+        }
+      }
+    },
+    "poste": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "libelle", "famille"],
+      "properties": {
+        "code": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"},
+        "libelle": {"type": "string", "minLength": 1},
+        "famille": {"$ref": "#/$defs/code_famille"},
+        "produit": {
+          "description": "Portée ABAC : obligatoire pour PRD, interdite ailleurs (vérifié par le chargeur et par iam.poste).",
+          "enum": ["epargne", "ppi", "ppo", "moto", "location", "carte", "pack", "appli"]
+        }
+      }
+    },
+    "regle": {
+      "description": "Forme courte : un mode. Forme longue : mode affiché, export finalisé et portée produit.",
+      "oneOf": [
+        {"$ref": "#/$defs/mode"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode"],
+          "properties": {
+            "mode": {"$ref": "#/$defs/mode"},
+            "export": {
+              "description": "La colonne peut figurer dans un export finalisé (finalité campagne), jamais affichée en clair dans le chat.",
+              "type": "boolean"
+            },
+            "portee": {
+              "description": "produit_du_poste : seules les colonnes du produit du poste (ABAC de PRD).",
+              "enum": ["toutes", "produit_du_poste"]
+            }
+          }
+        }
+      ]
+    },
+    "ligne_acces": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["IDENTIFIANT", "QUASI_ID", "REFERENTIEL", "ACTIVITE", "PRODUITS", "SCORE_ATTRITION", "SCORES_APPETENCE", "FLUX"],
+      "properties": {
+        "IDENTIFIANT": {"$ref": "#/$defs/regle"},
+        "QUASI_ID": {"$ref": "#/$defs/regle"},
+        "REFERENTIEL": {"$ref": "#/$defs/regle"},
+        "ACTIVITE": {"$ref": "#/$defs/regle"},
+        "PRODUITS": {"$ref": "#/$defs/regle"},
+        "SCORE_ATTRITION": {"$ref": "#/$defs/regle"},
+        "SCORES_APPETENCE": {"$ref": "#/$defs/regle"},
+        "FLUX": {"$ref": "#/$defs/regle"}
+      }
+    }
+  }
+}

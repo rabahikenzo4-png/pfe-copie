@@ -4,8 +4,7 @@ DECLARE r text;
 BEGIN
     FOREACH r IN ARRAY ARRAY[
         'sga_loader', 'sga_app_reader', 'sga_data_engineer', 'sga_auditor', 'sga_audit_writer',
-        'sga_inference', 'sga_rag_reader', 'sga_rag_writer',  -- Phase 7 : droits accordés par 07
-        'midpoint'  -- Phase 8 : base dédiée créée par 08_midpoint.sql (05 s'exécute avant 07 et 08)
+        'sga_inference', 'sga_rag_reader', 'sga_rag_writer'  -- Phase 7 : droits accordés par 07
     ]
     LOOP
         IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = r) THEN

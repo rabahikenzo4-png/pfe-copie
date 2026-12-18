@@ -1,7 +1,7 @@
 # ADR 0015 — Couche sémantique Neo4j et compilateur SQL : le LLM n'écrit plus de SQL
 
 **Statut :** proposé (2026-12-11, étape 0 de la refonte) — **à valider par l'encadrante avant l'étape 1**.
-**Référence :** `docs/RAPPORT_EXPERT_REFONTE.md`, parties 6 et 7.
+**Référence :** `docs/RAPPORT_EXPERT_REFONTE_2.md`, parties 6 et 7.
 **Remplace** une partie de l'ADR 0009, **complète** l'ADR 0007.
 
 ## Décision

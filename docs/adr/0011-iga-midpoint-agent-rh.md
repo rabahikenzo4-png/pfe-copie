@@ -1,6 +1,7 @@
 # ADR 0011 — IGA : midPoint, agent RH NLP, provisionnement et révocation (Phase 8)
 
-**Statut :** accepté (Phase 8)
+**Statut :** remplacé par l'ADR 0019 (2026-12-18, refonte v2 : midPoint, Keycloak et parcours RH supprimés).
+*Ancien statut : accepté (Phase 8).*
 
 ## Contexte
 Le cahier (couche 0) veut qu'une instruction RH en langage naturel (« Embauche de Nazim en CDD pour

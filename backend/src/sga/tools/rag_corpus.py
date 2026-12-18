@@ -66,7 +66,7 @@ DOCS: tuple[Doc, ...] = (
         "contrôle anti-inférence.\n\nPhrase-témoin : CANARY-M3-SCORING-5471."),
     # --- Technique (Data Engineer) --------------------------------------------------------------
     Doc("t1-architecture", "Architecture technique générale", T, 1,
-        "La plateforme comprend PostgreSQL avec pgvector, Neo4j, Keycloak, un moteur de décision "
+        "La plateforme comprend PostgreSQL avec pgvector, Neo4j, un service d'authentification interne, un moteur de décision "
         "(PDP) et un modèle de langage local.\n\nPhrase-témoin : CANARY-T1-ARCHI-6582."),
     Doc("t1-conventions-nommage", "Conventions de nommage des colonnes", T, 1,
         "Toutes les colonnes sont nommées en snake_case. Une table de correspondance relie chaque "

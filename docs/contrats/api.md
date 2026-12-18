@@ -1,0 +1,101 @@
+# Contrat : routes principales de l'API
+
+> Figé en phase P0.3 pour permettre au frontend (P9) d'avancer sur des maquettes pendant que le
+> backend se construit. La documentation OpenAPI générée par FastAPI (`/docs`) fera foi dès que les
+> routes existent ; toute divergence avec ce fichier est un défaut à corriger d'un côté ou de l'autre.
+
+## 1. Conventions
+
+- JSON en UTF-8, noms de champs en `snake_case` français.
+- Authentification : cookie `sga_acces` ou en-tête `Authorization: Bearer` (voir `jeton.md`).
+- Erreurs : statut HTTP plus un corps uniforme, sans jamais de détail interne (pile, SQL, valeur secrète) :
+
+  ```json
+  {"erreur": "code_court", "detail": "Phrase lisible par l'utilisateur."}
+  ```
+
+- Codes transverses : `401` (authentification), `403 acces_refuse` (décision du PDP, avec `motif`),
+  `422 requete_invalide`, `429 trop_de_requetes`, `503 <composant>_indisponible`.
+- Toute route qui lit ou exporte des données écrit dans le journal d'audit chaîné.
+
+## 2. Authentification (P3)
+
+| Méthode et route | Corps | Réponse | Remarques |
+|---|---|---|---|
+| `POST /auth/connexion` | `{"login", "mot_de_passe"}` | `204` et cookies | Même `401 identifiants_invalides` pour un login inconnu, un mauvais mot de passe ou un compte verrouillé. `429` au-delà de la limite par IP |
+| `POST /auth/rafraichir` | — (cookie `sga_session`) | `204` et nouveaux cookies | Refusé si le compte est révoqué ou inactif |
+| `POST /auth/deconnexion` | — | `204` | Supprime la session et inscrit une révocation |
+| `GET /.well-known/jwks.json` | — | JWKS | Public |
+| `GET /auth/demo/profils` | — | `[{"sub", "nom", "prenom", "famille", "poste", "produit"}]` | **Seulement si `SGA_ENV=dev`**, sinon la route n'existe pas (`404`) |
+| `POST /auth/demo/session` | `{"sub"}` | `204` et cookies | Idem, et journalisé |
+
+## 3. Socle commun (toutes les familles)
+
+| Méthode et route | Réponse |
+|---|---|
+| `GET /health` | `{"status": "ok"}` |
+| `GET /moi` | `{"sub", "login", "nom", "prenom", "famille", "poste", "produit", "valid_until"}` |
+| `GET /mes-acces` | `{"famille", "habilitation", "groupes": [{"groupe", "mode", "export", "portee", "explication"}]}` |
+| `GET /etat-llm` | `{"mode": "mock" \| "local" \| "remote", "disponible": bool}` |
+| `GET /mes-questions` | Historique et favoris de l'utilisateur |
+
+## 4. Copilot (P6)
+
+`POST /ask`
+
+```json
+{"question": "Taux de détention de l'épargne par wilaya", "finalite": "pilotage", "page": "dir/carte"}
+```
+
+- `finalite` est **déclarée par l'utilisateur**, jamais déduite par le LLM. Elle est obligatoire pour un
+  export et doit figurer dans les finalités de sa famille (`policy/matrice.yaml`).
+- `page` (facultatif) donne le contexte de la page en cours au Copilot.
+
+Réponse `200` :
+
+```json
+{
+  "statut": "ok",
+  "outil": "donnees",
+  "requete_semantique": {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "epargne"}], "dimensions": ["wilaya"]},
+  "colonnes": ["wilaya", "taux_detention"],
+  "lignes": [["Oran", 0.42], ["Alger", 0.39]],
+  "groupes_masques": 3,
+  "graphique": {"type": "barres", "option_echarts": {}},
+  "synthese": "Le taux de détention de l'épargne est le plus élevé à Oran (42 %).",
+  "equivalences": [],
+  "mode_llm": "remote",
+  "audit_seq": 1842
+}
+```
+
+`statut` vaut `ok`, `refus` (avec `motif` parmi `rbac`, `abac`, `mls`, `ucon`, `sod`, `k_anonymat`,
+`inference`, `hors_perimetre`, et `explication`) ou `erreur`. Les codes `503 llm_indisponible` et
+`503 semantique_indisponible` signalent un composant arrêté.
+
+## 5. Marketing (P6 et P9)
+
+| Méthode et route | Rôle |
+|---|---|
+| `POST /mkt/campagnes` | Créer une campagne (`nom`) |
+| `POST /mkt/exports` | Demander un export : `{"id_campagne", "requete_semantique"}` ; renvoie l'aperçu agrégé |
+| `POST /mkt/exports/{id}/valider` | Validation par un **autre** membre MKT (SoD S2, sinon `403 sod_violation`) |
+| `GET /mkt/exports/{id}/fichier` | Fichier CSV, seulement après validation |
+
+## 6. Conformité et Audit (P3, P4, P7 et P9)
+
+| Méthode et route | Rôle |
+|---|---|
+| `GET /aud/journal` | Journal filtrable (`sub`, `type`, `verdict`, dates), paginé |
+| `GET /aud/journal/verification` | Vérification de la chaîne de hachage |
+| `GET /aud/refus` | Refus agrégés par motif |
+| `GET /aud/alertes-inference` | Alertes d'attaque par différence |
+| `GET /aud/exports` | Exports de ciblage à contrôler |
+| `GET /aud/comptes` | Comptes : poste, famille, statut, dernière connexion, échéance |
+| `POST /aud/comptes/{sub}/revocation` | `{"motif"}` ; refusé sur son propre compte (SoD S1) |
+| `GET /aud/revues/{campagne}` | État de la revue des accès |
+| `POST /aud/revues/{campagne}/{sub}` | `{"decision": "confirme" \| "a_revoquer", "commentaire"}` ; refusé sur soi-même |
+| `GET /aud/optimiseur/front` | Front de Pareto de la dernière exécution |
+| `POST /aud/optimiseur/choix` | Choix d'une matrice : produit une proposition de `matrice.yaml` (fusion par une autre personne, SoD S3) |
+
+Toutes ces routes exigent `famille = AUD` ; aucune ne renvoie de donnée client.

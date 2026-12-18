@@ -5,10 +5,10 @@ import jwt as pyjwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from sga.iam.jwt import JwtVerifier, OidcSettings
+from sga.iam.jwt import DEFAULT_AUDIENCE, DEFAULT_ISSUER, JwtVerifier, OidcSettings
 
-ISSUER = "http://localhost:8080/realms/sga"
-AUDIENCE = "sga-api"
+ISSUER = DEFAULT_ISSUER
+AUDIENCE = DEFAULT_AUDIENCE
 
 PROFILS = {
     "Analyste_Marketing": ("Pôle Commercial Retail & Marketing", "Confidentiel-Métier"),

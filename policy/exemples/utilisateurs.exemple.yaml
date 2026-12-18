@@ -1,0 +1,20 @@
+# Exemple conforme à policy/schemas/utilisateurs.schema.json. Comptes 100 % fictifs.
+# Aucun mot de passe ici, jamais : il est défini par `python -m sga.iam mot-de-passe <login>` (P3).
+version: 1
+utilisateurs:
+  - sub: u-dir-01
+    login: n.amrani
+    nom: Amrani
+    prenom: Nadia
+    poste: DIR_RETAIL
+  - sub: u-prd-01
+    login: k.benali
+    nom: Benali
+    prenom: Karim
+    poste: CDP_EPARGNE          # donne la famille PRD et le produit epargne (matrice.yaml)
+    valid_until: "2027-04-05"   # CDD : refus automatique dès cette date (UCON)
+  - sub: u-aud-01
+    login: s.haddad
+    nom: Haddad
+    prenom: Sarah
+    poste: DPO

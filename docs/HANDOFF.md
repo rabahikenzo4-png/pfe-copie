@@ -1,5 +1,9 @@
 # HANDOFF — état du projet et reprise (Copilot Business sécurisé, PFE SGA)
 
+> **Document historique (état au 2026-11-29, avant la refonte).** Pour l'état actuel et la suite, lire
+> `docs/PLAN_REFONTE_V2.md` et `docs/RAPPORT_EXPERT_REFONTE_2.md`. midPoint, Keycloak et le parcours RH
+> décrits ci-dessous sont supprimés depuis la phase P0 (ADR 0019).
+
 *Rédigé le 2026-11-28, mis à jour le 2026-11-29 (état réel après les Phases 7 et 8). À relire avec `CLAUDE.md`
 (règles) et le cahier des charges (source de vérité).*
 

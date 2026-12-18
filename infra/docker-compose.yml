@@ -1,13 +1,14 @@
-# Profils : light (portable) et full (station 5070). Ollama tourne sur l'hôte, pas dans Docker.
+# Profils : light (portable : PostgreSQL, Neo4j, API) et full (idem, plus de mémoire).
+# Ollama tourne sur l'hôte, ou sur la station du binôme via Tailscale : jamais dans Docker.
+# Refonte v2 : Keycloak et midPoint sont supprimés (ADR 0019) ; budget visé : moins de 2,5 Go.
 # Aucun secret n'a de valeur par défaut : générer le fichier avec
 #   cd backend && uv run python -m sga.settings init        # écrit ../.env
 # puis lancer :  docker compose --env-file ../.env --profile light up -d --build   (depuis infra/)
-# Tous les ports sont publiés sur 127.0.0.1 uniquement. Realm de test (CI) :
-#   docker compose -f docker-compose.yml -f docker-compose.test.yml ...
+# Tous les ports sont publiés sur 127.0.0.1 uniquement.
 services:
   postgres:
     image: pgvector/pgvector:pg16
-    profiles: [light, full, iga]
+    profiles: [light, full]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-sga}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant (voir .env.example)}
@@ -20,7 +21,8 @@ services:
       SGA_INFERENCE_PASSWORD: ${SGA_INFERENCE_PASSWORD:?SGA_INFERENCE_PASSWORD manquant (voir .env.example)}
       SGA_RAG_READER_PASSWORD: ${SGA_RAG_READER_PASSWORD:?SGA_RAG_READER_PASSWORD manquant (voir .env.example)}
       SGA_RAG_WRITER_PASSWORD: ${SGA_RAG_WRITER_PASSWORD:?SGA_RAG_WRITER_PASSWORD manquant (voir .env.example)}
-      SGA_MIDPOINT_DB_PASSWORD: ${SGA_MIDPOINT_DB_PASSWORD:?SGA_MIDPOINT_DB_PASSWORD manquant (voir .env.example)}
+    # Réglages pour le portable (WSL2 plafonné à 5 Go) : voir RAPPORT_EXPERT_REFONTE_2, partie 15.2.
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "work_mem=16MB"]
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -45,51 +47,20 @@ services:
     command: ["python", "-m", "sga.synthetic.generate", "--seed", "42", "--n", "50000"]
     restart: "no"
 
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.4
-    profiles: [light, full, iga]
-    command: ["start-dev", "--import-realm"]
-    environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD manquant (voir .env.example)}
-      # Issuer fixe (iss des jetons) quel que soit l'hôte d'appel.
-      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8080}
-      KC_HEALTH_ENABLED: "true"
-      JAVA_OPTS_KC_HEAP: "-Xms256m -Xmx768m"
-      # Mot de passe de dev des 5 utilisateurs synthétiques (placeholder ${...} du realm).
-      SGA_KC_USER_PASSWORD: ${SGA_KC_USER_PASSWORD:?SGA_KC_USER_PASSWORD manquant (voir .env.example)}
-    ports:
-      - "127.0.0.1:${KEYCLOAK_PORT:-8080}:8080"
-      - "127.0.0.1:9000:9000"
-    volumes:
-      - ./keycloak/realm-sga.json:/opt/keycloak/data/import/realm-sga.json:ro
-    mem_limit: 1200m
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - >-
-          exec 3<>/dev/tcp/127.0.0.1/9000 &&
-          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
-          grep -q '"status": "UP"' <&3
-      interval: 10s
-      timeout: 5s
-      retries: 30
-      start_period: 30s
-
   neo4j:
     image: neo4j:5
-    profiles: [light, full, iga]
+    profiles: [light, full]
     environment:
       NEO4J_AUTH: neo4j/${SGA_NEO4J_PASSWORD:?SGA_NEO4J_PASSWORD manquant (voir .env.example)}
       NEO4J_server_memory_heap_initial__size: 256m
-      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_heap_max__size: 1g
       NEO4J_server_memory_pagecache_size: 256m
     ports:
       - "127.0.0.1:7474:7474"
       - "127.0.0.1:7687:7687"
     volumes:
       - neo4jdata:/data
-    mem_limit: 1200m
+    mem_limit: 1600m
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:7474 || exit 1"]
       interval: 10s
@@ -100,7 +71,7 @@ services:
   # Amorçage idempotent du graphe (catalogue des colonnes, rôles, projection de la politique).
   graph-seed:
     build: ../backend
-    profiles: [light, full, iga]
+    profiles: [light, full]
     depends_on:
       neo4j:
         condition: service_healthy
@@ -110,88 +81,19 @@ services:
     command: ["python", "-m", "sga.graph", "seed"]
     restart: "no"
 
-  # --- Phase 8 : IGA. Profil `iga` (isolé : sans API ni Ollama, plafond WSL2 de 6 Go) ou `full`. ---
-  # midPoint (4.8 LTS, dépôt natif PostgreSQL) est la source de vérité des identités ; notre service
-  # `sga.iam.provisioning` propage vers Keycloak et Neo4j (ADR 0011).
-  midpoint-init:
-    image: evolveum/midpoint:4.8.15-alpine
-    profiles: [full, iga]
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment: &midpoint-env
-      MP_INIT_CFG: /opt/midpoint/var
-      MP_SET_midpoint_repository_database: postgresql
-      MP_SET_midpoint_repository_jdbcUsername: midpoint
-      MP_SET_midpoint_repository_jdbcPassword: ${SGA_MIDPOINT_DB_PASSWORD:?SGA_MIDPOINT_DB_PASSWORD manquant (voir .env.example)}
-      MP_SET_midpoint_repository_jdbcUrl: jdbc:postgresql://postgres:5432/midpoint
-      MP_UNSET_midpoint_repository_hibernateHbm2ddl: "1"
-      MP_NO_ENV_COMPAT: "1"
-    command:
-      - sh
-      - -c
-      - |
-        cd /opt/midpoint
-        bin/midpoint.sh init-native
-        if bin/ninja.sh -B info 2>&1 | grep -q ERROR; then
-          bin/ninja.sh -B run-sql --create --mode REPOSITORY
-          bin/ninja.sh -B run-sql --create --mode AUDIT
-        else
-          echo "schéma midPoint déjà présent : initialisation ignorée"
-        fi
-    volumes:
-      - midpoint_home:/opt/midpoint/var
-    restart: "no"
-
-  midpoint:
-    image: evolveum/midpoint:4.8.15-alpine
-    profiles: [full, iga]
-    depends_on:
-      midpoint-init:
-        condition: service_completed_successfully
-    environment:
-      <<: *midpoint-env
-      MP_SET_midpoint_administrator_initialPassword: ${SGA_MIDPOINT_ADMIN_PASSWORD:?SGA_MIDPOINT_ADMIN_PASSWORD manquant (voir .env.example)}
-      JAVA_OPTS: "-Xms512m -Xmx1024m -Dpython.cachedir=/tmp"
-    command: ["/opt/midpoint/bin/midpoint.sh", "container"]
-    ports:
-      - "127.0.0.1:${MIDPOINT_PORT:-8090}:8080"
-    volumes:
-      - midpoint_home:/opt/midpoint/var
-    mem_limit: 2g
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fs http://localhost:8080/midpoint/actuator/health | grep -q UP"]
-      interval: 15s
-      timeout: 5s
-      retries: 40
-      start_period: 90s
-
-  # Comptes de service Keycloak (sga-hr, sga-provisioning) : idempotent, ne touche à aucun utilisateur.
-  hr-bootstrap:
-    build: ../backend
-    profiles: [light, full, iga]
-    depends_on:
-      keycloak:
-        condition: service_healthy
-    environment:
-      SGA_KEYCLOAK_URL: http://keycloak:8080
-      SGA_KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
-      SGA_KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD manquant (voir .env.example)}
-      SGA_HR_CLIENT_SECRET: ${SGA_HR_CLIENT_SECRET:?SGA_HR_CLIENT_SECRET manquant (voir .env.example)}
-      SGA_PROVISIONING_SECRET: ${SGA_PROVISIONING_SECRET:?SGA_PROVISIONING_SECRET manquant (voir .env.example)}
-    command: ["python", "-m", "sga.iam.bootstrap"]
-    restart: "no"
-
   api:
     build: ../backend
     profiles: [light, full]
     depends_on:
-      keycloak:
+      postgres:
+        condition: service_healthy
+      neo4j:
         condition: service_healthy
     environment:
-      # iss attendu = URL publique ; clés récupérées par le réseau Docker.
-      SGA_OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8080}/realms/sga
-      SGA_OIDC_JWKS_URL: http://keycloak:8080/realms/sga/protocol/openid-connect/certs
+      # Jetons émis par l'API elle-même (phase P3) : émetteur interne, clé publique servie localement.
+      SGA_OIDC_ISSUER: sga-api
+      SGA_OIDC_AUDIENCE: sga
+      SGA_OIDC_JWKS_URL: http://127.0.0.1:8000/.well-known/jwks.json
       # Ollama tourne sur l'hôte (GPU) ; PostgreSQL et Neo4j via le réseau Docker.
       OLLAMA_HOST: ${OLLAMA_HOST_FOR_DOCKER:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-coder:1.5b}
@@ -202,20 +104,15 @@ services:
       OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
       SGA_NEO4J_URI: bolt://neo4j:7687
       SGA_NEO4J_PASSWORD: ${SGA_NEO4J_PASSWORD:?SGA_NEO4J_PASSWORD manquant (voir .env.example)}
-      # Service RH (profil full) : facultatifs en light, jamais de valeur par défaut.
-      SGA_MIDPOINT_URL: http://midpoint:8080/midpoint
-      SGA_MIDPOINT_PASSWORD: ${SGA_MIDPOINT_ADMIN_PASSWORD:-}
-      SGA_PROVISIONING_SECRET: ${SGA_PROVISIONING_SECRET:-}
-      SGA_KEYCLOAK_URL: http://keycloak:8080
       SGA_PSEUDO_HMAC_KEY: ${SGA_PSEUDO_HMAC_KEY:?SGA_PSEUDO_HMAC_KEY manquant (voir .env.example)}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     # 0.0.0.0 dans le conteneur (nécessaire au réseau Docker) ; publié seulement sur la boucle locale.
     command: ["uvicorn", "sga.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    mem_limit: 512m
     ports:
       - "127.0.0.1:8000:8000"
 
 volumes:
-  midpoint_home:
   pgdata:
   neo4jdata:

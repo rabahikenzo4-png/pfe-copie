@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sga.local/contrats/requete.schema.json",
+  "title": "Requête sémantique (sortie du LLM n° 1)",
+  "description": "Ce que le LLM produit à partir d'une question (rapport v2, partie 7.2). Il ne produit jamais de SQL. Le schéma est aussi passé à Ollama comme sortie structurée : il reste volontairement simple (pas de if/then). La finalité n'en fait PAS partie : elle est déclarée par l'utilisateur dans la requête HTTP, jamais choisie par le LLM. La validation métier (indicateurs connus et visibles) est faite ensuite par du code déterministe (P6.3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["outil"],
+  "properties": {
+    "outil": {
+      "description": "donnees : question chiffrée compilée en SQL. document : question documentaire (RAG). hors_perimetre : la question ne relève pas du Copilot.",
+      "enum": ["donnees", "document", "hors_perimetre"]
+    },
+    "indicateurs": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nom"],
+        "properties": {
+          "nom": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "produit": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}
+        }
+      }
+    },
+    "dimensions": {
+      "type": "array",
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}
+    },
+    "filtres": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["champ", "op", "valeur"],
+        "properties": {
+          "champ": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "op": {"enum": ["=", "!=", ">", ">=", "<", "<=", "dans"]},
+          "valeur": {
+            "anyOf": [
+              {"type": "number"},
+              {"type": "string", "maxLength": 64},
+              {"type": "boolean"},
+              {"type": "array", "maxItems": 20, "items": {"type": ["number", "string"]}}
+            ]
+          }
+        }
+      }
+    },
+    "tri": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["champ", "sens"],
+      "properties": {
+        "champ": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "sens": {"enum": ["asc", "desc"]}
+      }
+    },
+    "limite": {"type": "integer", "minimum": 1, "maximum": 100},
+    "graphique": {"enum": ["barres", "lignes", "secteurs", "carte", "tableau", "aucun"]},
+    "question_documentaire": {
+      "description": "Reformulation pour la recherche documentaire (outil = document).",
+      "type": "string",
+      "maxLength": 300
+    }
+  }
+}

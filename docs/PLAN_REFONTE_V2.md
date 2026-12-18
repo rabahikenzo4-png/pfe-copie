@@ -1,0 +1,505 @@
+# Plan de réalisation détaillé de la refonte v2
+
+> **Référence.** `RAPPORT_EXPERT_REFONTE_2.md` (2026-12-18). Ce plan découpe ses étapes 0 à 7 en **11 phases**
+> plus fines, pour savoir exactement quoi faire, dans quel ordre, et ce qui peut avancer en parallèle.
+>
+> **Point de départ.** Dépôt `pfe-copie`, commit `État du projet avant la refonte v2` (instantané de
+> référence, phases 0 à 8 du cahier et correctifs de l'étape 0 de la v1). L'abandon de midPoint, Keycloak et
+> du parcours RH (question 1 du rapport) est **validé**.
+
+---
+
+## Sommaire
+
+1. [Vue d'ensemble](#1-vue-densemble)
+2. [Règles communes à toutes les phases](#2-règles-communes-à-toutes-les-phases)
+3. [Détail des phases](#3-détail-des-phases)
+4. [Dépendances et indépendances](#4-dépendances-et-indépendances)
+5. [Organisation dans le binôme et calendrier](#5-organisation-dans-le-binôme-et-calendrier)
+6. [Si le temps manque](#6-si-le-temps-manque)
+
+---
+
+## 1. Vue d'ensemble
+
+| Phase | Nom | Étape du rapport | Durée indicative | Dépend de |
+|---|---|---|---|---|
+| **P0** | Nettoyage, contrats et socle technique | 0 | 1 semaine | — |
+| **P1** | Catalogue et données normalisées | 1 | 1,5 semaine | P0 |
+| **P2** | Matrice d'accès et PDP | 2 | 1 semaine | P0, P1.1 |
+| **P3** | Identités et authentification JWT | 2 | 1 semaine | P0, P1.2 (`ref.produit`) |
+| **P4** | Anti-inférence et sécurité transactionnelle | 2 | 3 à 4 jours | P1 |
+| **P5** | Client LLM (mock, local, remote) et Tailscale | 3 | 3 jours | P0 |
+| **P6** | Couche sémantique et nouveau pipeline | 3 | 2 semaines | P1, P2, P5 (+ P3 et P4 pour l'intégration finale) |
+| **P7** | Optimiseur NSGA-II de la matrice | 4 | 1 semaine | P2, P6.1 (`modele.yaml`) |
+| **P8** | RAG recâblé | 5 | 4 jours | P0 (corpus), P1 et P2 (RLS), P6 (branchement) |
+| **P9** | Frontend par famille | 6 | 2,5 semaines | P3 (socle), puis P6, P7 et P4 selon les pages |
+| **P10** | Mesures et rapport | 7 | 1 semaine | P6, P8 (et P9 pour la démonstration) |
+
+```
+                        ┌──────────── P5 (LLM) ───────────────┐
+                        │                                     ▼
+P0 ──► P1 ──┬──► P2 ────┼──────────────────────────────────► P6 ──┬──► P10
+            │           │                                     ▲   │
+            ├──► P3 ────┼─────────────────────────────────────┤   ├──► P8 (branchement)
+            │           │                                     │   │
+            └──► P4 ────┴─────────────────────────────────────┘   │
+                                                                  │
+            P2 + P6.1 ──► P7 ─────────────────────────────────────┤
+                                                                  ▼
+            P3 ──► P9 (socle) ──► P9 (pages, au fil de P6, P7, P4) ─► démonstration
+```
+
+---
+
+## 2. Règles communes à toutes les phases
+
+- **Une branche par phase** (`refonte/p0-nettoyage`, `refonte/p1-donnees`…), fusionnée dans `main` quand la phase est terminée.
+- **Une phase est terminée** quand :
+  - `cd backend; uv run pytest; uv run lint-imports; uv run ruff check .` est entièrement au vert ;
+  - la couverture de branches reste à 100 % sur `sga.pdp`, `sga.tools.sql_guard`, et désormais `sga.auth` ;
+  - le critère de fin propre à la phase est atteint ;
+  - l'ADR concernée est à jour.
+- **Les fichiers de politique (`policy/*.yaml`, `semantic/*.yaml`) sont des contrats** : une modification de
+  leur format après P0 impose de prévenir toutes les phases qui les lisent.
+- **Le test d'architecture** (« aucun import de `sga.llm` dans `sga.pdp` ») ne doit jamais casser.
+- **Rien n'est poussé sur GitHub sans demande explicite.**
+
+---
+
+## 3. Détail des phases
+
+### P0 — Nettoyage, contrats et socle technique
+
+**Objectif.** Partir d'une base propre, sans IAM lourd, avec les **contrats figés** qui permettent ensuite de
+travailler en parallèle.
+
+**P0.1 — Supprimer midPoint, Keycloak et le parcours RH**
+- Code supprimé : `iam/midpoint.py`, `iam/keycloak_admin.py`, `iam/provisioning.py`, `iam/reconcile.py`,
+  `iam/hr_rules.py`, `iam/hr_service.py`, `iam/bootstrap.py`, `llm/hr_extract.py`, `graph/identity_store.py`.
+- Code conservé : `iam/jwt.py` (vérification RS256), `iam/models.py` (à réécrire en P3).
+- Tests supprimés ou adaptés : `test_keycloak.py`, `test_realm_file.py`, tests RH et midPoint.
+- Infrastructure : retrait des conteneurs Keycloak et midPoint de `docker-compose.yml` et `docker-compose.test.yml`,
+  de `infra/keycloak/`, de `08_midpoint.sql` et des variables `KEYCLOAK_*`, `SGA_MIDPOINT_*`, `SGA_HR_*`,
+  `SGA_PROVISIONING_*` et `SGA_KC_*` dans `.env.example` et `sga.settings`.
+- Routes de l'API RH retirées de `main.py` et de `pep/wiring.py`.
+
+**P0.2 — Mettre la documentation à jour**
+- Copier `RAPPORT_EXPERT_REFONTE_2.md` et ce plan dans `docs/`, et marquer la v1 comme remplacée.
+- `CLAUDE.md` : nouveau « stack imposé » (sans Keycloak ni midPoint), renvoi au rapport v2 et à ce plan (défaut Q6).
+- README réécrit pour la refonte.
+- ADR : réécrire l'ADR 0019 (« Authentification JWT interne… »), ajuster l'ADR 0012 (5 familles), créer
+  l'ADR 0021 (portable, LLM distant, `LlmClient`). Marquer les ADR 0005 et 0011 comme remplacées.
+
+**P0.3 — Figer les contrats** (le point clé pour paralléliser)
+
+| Contrat | Fichier | Utilisé par |
+|---|---|---|
+| Format du catalogue (colonnes, groupes, rangs) | `policy/schemas/catalogue.schema.json` | P1, P2, P6, P7 |
+| Format de la matrice (familles, postes, habilitations, modes, finalités) | `policy/schemas/matrice.schema.json` | P2, P3, P6, P7 |
+| Format des utilisateurs | `policy/schemas/utilisateurs.schema.json` | P3 |
+| Claims du jeton | Section dans l'ADR 0019 | P3, P9 |
+| Requête sémantique (sortie du LLM) | `semantic/requete.schema.json` | P5 (fixtures), P6 |
+| Principales routes de l'API (connexion, `/ask`, Mes accès, AUD) | `docs/api.md` (puis OpenAPI généré) | P3, P6, P9 |
+
+Chaque schéma JSON est validé par un test, et un exemple minimal accompagne chaque fichier.
+
+**P0.4 — Socle technique**
+- Défaut D11 : documenter la configuration Tailscale et Ollama de la station (partie 15.3 du rapport) et la
+  faire appliquer par le binôme.
+- `docker-compose.yml` : limites mémoire de Neo4j (heap 1 Go, page cache 256 Mo) et de PostgreSQL
+  (`shared_buffers=256MB`). Ports sur `127.0.0.1` uniquement (déjà fait, à revérifier).
+- `.wslconfig` du portable : `memory=5GB`, `processors=4`, `swap=2GB`.
+- Démarrer Docker et faire passer les tests d'intégration PostgreSQL (jamais vérifiés jusqu'ici).
+
+**Critère de fin.** Plus aucune référence à midPoint, Keycloak ou RH dans le code (vérifié par `grep`). Tous
+les tests au vert. Les 6 contrats sont écrits et validés. `docker compose up` tient sous 2,5 Go.
+`curl` vers l'Ollama de la station répond via Tailscale.
+
+---
+
+### P1 — Catalogue et données normalisées
+
+**Objectif.** Une base normalisée, générée depuis un catalogue unique, et la fin du nombre 39 écrit en dur
+(incohérences I2, I3, I10, I11 et défaut P1).
+
+**P1.1 — Catalogue**
+- `policy/catalogue.yaml` : les colonnes, les 8 groupes et les rangs de la partie 3.3 du rapport.
+- Chargeur Python typé (`sga.policy.catalogue`) avec validation par le schéma de P0.3.
+- Test : chaque colonne appartient à un seul groupe, et chaque rang est compris entre 1 et 4.
+
+**P1.2 — Schémas `ref` et `core`**
+- `infra/postgres/init/` : DDL de la partie 5.2 du rapport.
+- Rôles PostgreSQL : chargeur (écriture sur `core`), `sga_app_reader` (lecture de `copilot`), pas d'accès à `iam`.
+- Remplissage de `ref.*` (wilayas, agences, segments, catégories, produits, modèles de score).
+
+**P1.3 — Générateur synthétique**
+- Adapter `sga.synthetic` au format long (`client_produit`, `client_score`, `mouvement_mensuel`), graine 42.
+- Garder les distributions de l'ancien jeu (même nombre de clients, mêmes taux de détention).
+
+**P1.4 — Vue matérialisée**
+- `copilot.client_360` générée depuis le catalogue : tranche d'âge, année d'entrée, indicateurs produits,
+  dernier score par modèle, flux pivotés, et `top_client_actif` et `top_csm` calculés.
+- Index unique sur `id_client`, `REFRESH MATERIALIZED VIEW CONCURRENTLY` après chargement.
+- Suppression de `v_clients_39_vars` et de toute référence au nombre 39.
+
+**Critère de fin.** Le chargement complet et le rafraîchissement passent. Les distributions sont comparées à
+l'ancien jeu par un test. Un test vérifie que chaque colonne du catalogue existe dans `information_schema`
+et inversement. `grep -r "39"` ne trouve plus de référence au dictionnaire de 39 variables.
+
+**Questions encadrante à trancher avant P1** : wilaya du client = wilaya de l'agence (Q3), « Engagement »
+oui/non ou montant (Q4), règle de calcul de client actif et de CSM (Q5).
+
+---
+
+### P2 — Matrice d'accès et PDP
+
+**Objectif.** RBAC par famille, ABAC par poste et finalité, MLS par habilitation, SoD dynamique,
+k-anonymat sur les clients distincts (incohérences I1, I8, I13 et défaut D2).
+
+**P2.1 — Matrice**
+- `policy/matrice.yaml` : les 5 familles et leurs habilitations, les **postes** (code, libellé, famille,
+  produit), la matrice famille × groupe de la partie 3.5, et les finalités autorisées.
+- Chargeur typé et validation par le schéma de P0.3.
+
+**P2.2 — Moteur du PDP**
+- Réécriture de `sga.pdp.engine` : entrée `(famille, poste, produit, finalité, colonnes nécessaires, action)`,
+  sortie `(autorisé ou refusé, mode par colonne, motif)`.
+- ABAC de PRD : seul le score d'appétence de son produit.
+- MLS : rang effectif ≤ habilitation, et aucune écriture vers le bas (pas d'export pour DAT).
+- SoD S1 (AUD n'agit pas sur son propre compte) et S2 (pas de validation de son propre export).
+- k-anonymat : `COUNT(DISTINCT id_client) >= 15` pour `AGREGE`, classes ≥ 15 pour `GENERALISE`.
+
+**P2.3 — Preuves Z3 en CI**
+- Invariants de la matrice : AUD tout à `REFUSE`, `FLUX` refusé pour MKT et PRD, `IDENTIFIANT` jamais en
+  `CLAIR`, MLS respecté, DAT sans export.
+- Test d'équivalence entre le moteur Python et le modèle Z3 sur toutes les combinaisons.
+
+**Critère de fin.** Tests exhaustifs famille × groupe × mode. Invariants prouvés par Z3 en CI. 100 % de
+couverture de branches sur `sga.pdp`.
+
+---
+
+### P3 — Identités et authentification JWT
+
+**Objectif.** Remplacer Keycloak par une authentification interne sûre (partie 10 du rapport, défauts D7 et D10).
+
+**P3.1 — Schéma `iam`**
+- Tables `iam.poste`, `iam.utilisateurs`, `iam.session`, `iam.revocation` et `iam.revue_acces` (partie 5.5),
+  avec les contraintes de SoD (`CHECK revoque_par <> sub`…).
+- Rôle `sga_auth`, seul autorisé sur `iam`.
+
+**P3.2 — Chargeur des utilisateurs**
+- `policy/utilisateurs.yaml` : une dizaine de comptes de démonstration, au moins un par famille et un par
+  produit pour PRD, plus un CDD qui expire bientôt.
+- `python -m sga.iam charger` : projection dans `iam.poste` et `iam.utilisateurs`, révocation automatique
+  si le poste, la famille, le produit ou `valid_until` changent, désactivation des comptes retirés.
+- `python -m sga.iam mot-de-passe <login>`.
+
+**P3.3 — Émission des jetons**
+- Nouveau module `sga.auth` : paire de clés RS256 générée par `sga.settings init`, `kid`, route
+  `/.well-known/jwks.json`.
+- Jeton d'accès de 15 minutes et jeton de rafraîchissement opaque de 8 h (haché dans `iam.session`).
+- Cookies `HttpOnly`, `Secure` et `SameSite=Strict`.
+
+**P3.4 — Connexion durcie**
+- argon2id, réponse uniforme (haché factice pour un login inconnu), verrouillage après 5 échecs pendant
+  15 minutes, limite par adresse IP, journal d'audit de chaque événement.
+- Déconnexion : suppression de la session et inscription dans `iam.revocation`.
+
+**P3.5 — PEP**
+- Le vérificateur `iam/jwt.py` pointe sur le JWKS de l'API.
+- À chaque requête : révocation, `actif`, `valid_until` et cohérence des claims avec la base (cache de 30 s).
+  Base injoignable, alors `503`.
+
+**P3.6 — Sélecteur de profils de démonstration**
+- Route enregistrée **seulement** si `SGA_ENV=dev` et `SGA_DEMO_SELECTOR=1`. Démarrage refusé si
+  `SGA_DEMO_SELECTOR=1` hors dev.
+
+**P3.7 — API AUD des comptes**
+- Liste des comptes, révocation avec motif, revue des accès. Refus si l'acteur agit sur son propre compte (SoD S1).
+
+**Critère de fin.** Tests de jeton falsifié, expiré, révoqué, de compte désactivé, de CDD échu, de changement
+de poste, de verrouillage, de login inconnu (même temps de réponse), et de sélecteur absent hors dev.
+100 % de couverture de branches sur `sga.auth`.
+
+---
+
+### P4 — Anti-inférence et sécurité transactionnelle
+
+**Objectif.** Déplacer l'historique anti-inférence et la révocation de Neo4j vers PostgreSQL, et supprimer la
+course entre vérification et enregistrement (défauts D5, D8, D9 et P2).
+
+**Tâches**
+- Schéma `securite` : `groupe_publie` avec index `(sub, publie_le)` et `client_index`.
+- Vérification et enregistrement dans **une seule transaction** avec `pg_advisory_xact_lock(hashtext(sub))`.
+- Purge à 90 jours.
+- Suppression de `graph/inference_store.py` et du stockage de la révocation dans Neo4j.
+- Pool de connexions `psycopg_pool`.
+- Limite de débit par `sub` sur `/ask` (10 requêtes par minute) et file d'attente LLM bornée.
+
+**Critère de fin.** Test de concurrence : deux requêtes simultanées qui forment une attaque par différence,
+dont une seule passe. Test de la limite de débit.
+
+---
+
+### P5 — Client LLM (mock, local, remote) et Tailscale
+
+**Objectif.** Développer tout le pipeline sans GPU, et passer au GPU de la station en changeant une seule
+variable (partie 15.4 du rapport, défaut P4).
+
+**Tâches**
+- `MockLlmClient` : renvoie la requête sémantique attendue depuis `backend/tests/fixtures/llm/*.json`, avec une
+  clé construite à partir de la question normalisée. Question inconnue : `LlmError`.
+- `OllamaClient` : `OLLAMA_BASE_URL` (au lieu de `OLLAMA_HOST`), délai de connexion de 5 s séparé du délai de
+  génération, `LlmError` traduite en `503 llm_indisponible`.
+- Fabrique `build_llm_client(settings)` et réglages `LLM_MODE`, `OLLAMA_BASE_URL` et `OLLAMA_MODEL` dans `sga.settings`.
+- Garde-fou : démarrage refusé avec `LLM_MODE=mock` hors `dev` et `test`.
+- Même principe pour les embeddings : `EMBED_MODE` (`mock` ou `ollama`), `EMBED_BASE_URL`, et `embed_model`
+  stocké avec chaque vecteur.
+- Le mode LLM est inscrit dans chaque entrée du journal d'audit.
+- Vérification de bout en bout : un appel réel en `local` (1.5B sur CPU) et un en `remote` (station via Tailscale).
+
+**Critère de fin.** Changer `LLM_MODE` ne modifie aucun autre fichier. Station coupée : réponse `503` en
+moins de 6 secondes. Le test d'architecture passe.
+
+---
+
+### P6 — Couche sémantique et nouveau pipeline
+
+**Objectif.** Le LLM ne produit plus de SQL : il produit un JSON, que le code compile en SQL sûr
+(incohérences I4, I9 et défaut Q1). C'est la **phase centrale** du projet.
+
+**P6.1 — Modèle sémantique**
+- `semantic/modele.yaml` : tables, jointures autorisées, indicateurs (formules), dimensions (généralisations)
+  et synonymes.
+- Test : chaque colonne citée existe dans le catalogue.
+
+**P6.2 — Graphe Neo4j généré**
+- `python -m sga.graph seed` : construit tout le graphe de la partie 6 depuis `catalogue.yaml`, `matrice.yaml`,
+  `modele.yaml` et les tables `ref`. Suppression de l'ancien `seed.cypher`.
+- Tests de cohérence : graphe ↔ `information_schema`, `PEUT_VOIR` ↔ `matrice.yaml`, `Poste` ↔ `iam.poste`.
+
+**P6.3 — Contexte visible et traduction**
+- Extraction du sous-graphe visible pour une famille et un poste.
+- Prompt du LLM n° 1 : question → requête sémantique JSON (sortie contrainte par le schéma de P0.3).
+- Validation déterministe du JSON (indicateurs et dimensions connus **et** visibles).
+
+**P6.4 — Compilateur SQL**
+- Chemin de jointure par `shortestPath` sur `JOINT_AVEC`, aucun chemin, alors refus.
+- Généralisation des dimensions, `COUNT(DISTINCT id_client)` et `HAVING >= 15`, paramètres liés
+  (jamais de concaténation de chaînes).
+- Suppression des substituts de `tools/needs.py` ; seules les équivalences déclarées dans `modele.yaml` restent.
+
+**P6.5 — `sql_guard` étendu**
+- N'accepter que les jointures déclarées, et refuser MIN et MAX sur toute colonne `AGREGE` (défense en profondeur).
+
+**P6.6 — Pipeline découpé**
+- `pipeline.ask` remplacé par des étapes nommées : `entree`, `semantique`, `decision`, `compilation`,
+  `controle`, `execution`, `sortie`. Chacune testée seule.
+- Intégration de P3 (PEP) et P4 (anti-inférence) dans la chaîne.
+- Suppression de `llm/sqlgen.py` et de la relance SQL.
+
+**P6.7 — Benchmark réécrit**
+- Les 50 questions de `tests/eval/` réécrites avec leur requête sémantique attendue, qui sert aussi de
+  fixture au mode `mock`.
+- Attaques : MIN/MAX, différence, colonne interdite, injection dans la question, jointure non déclarée.
+
+**Critère de fin.** Les 50 questions passent de bout en bout en mode `mock`. 0 fuite sur les attaques.
+Neo4j arrêté, alors `503 semantique_indisponible`.
+
+---
+
+### P7 — Optimiseur NSGA-II de la matrice
+
+**Objectif.** Une métaheuristique justifiée : optimiser la matrice d'accès hors ligne (incohérence I5).
+
+**Tâches**
+- Corpus de 20 à 30 questions de référence par famille de données (DIR, MKT, PRD, DAT), annotées par
+  indicateurs et dimensions, à rédiger avec l'encadrante.
+- Problème pymoo : variables (famille × groupe, et produit pour les scores de PRD), objectifs (couverture,
+  exposition, complexité), contraintes dures et opérateur de réparation, `seed = 42`.
+- Calcul de la couverture à partir de `modele.yaml` (sans le compilateur).
+- Comparaison par hypervolume avec une recherche aléatoire et une recherche gloutonne de même budget.
+- Vérification Z3 de chaque matrice du front. Export de la matrice choisie en `matrice.yaml` (proposition).
+- Suppression de l'ancien optimiseur (`nsga.py` par requête, vecteur de 39 variables).
+
+**Critère de fin.** Front calculé en quelques minutes sur le portable, meilleur que l'aléatoire et le
+glouton en hypervolume, et une matrice choisie qui passe les preuves Z3.
+
+---
+
+### P8 — RAG recâblé
+
+**Objectif.** Un RAG utile et cohérent avec les familles (incohérence I7).
+
+**P8.1 — Corpus** (indépendant, peut commencer dès P0)
+- 30 à 40 documents synthétiques (partie 9.3 du rapport), étiquetés par `familles` et `rang`.
+- Phrases-témoins `CANARY-…` conservées.
+
+**P8.2 — Stockage et sécurité** (après P1 et P2)
+- RLS sur `familles && current_setting('sga.famille')` et `rang <= habilitation`.
+- Contrôle à trois niveaux conservé : PDP, RLS et `ensure_visible`.
+
+**P8.3 — Recherche** (après P5)
+- Recherche hybride : `tsvector` (`french`) et pgvector, fusionnées par rang réciproque (RRF).
+- Seuil de similarité et embeddings `nomic-embed-text` sur le CPU du portable.
+- Ré-ingestion automatique par somme de contrôle.
+
+**P8.4 — Branchement** (après P6)
+- Définitions injectées dans le prompt du LLM n° 1, questions documentaires, explication des refus.
+
+**Critère de fin.** Rappel@4 et MRR mesurés sur 30 questions. Phrases-témoins jamais visibles hors de leur portée.
+
+---
+
+### P9 — Frontend par famille
+
+**Objectif.** Une application par famille, avec le Copilot comme panneau contextuel (partie 11 du rapport).
+
+**P9.1 — Socle** (après P3, ou sur des maquettes d'API dès P0.3)
+- Next.js 14, TypeScript, Tailwind, shadcn/ui, ECharts, TanStack Query.
+- Connexion, sélecteur de profils en dev, cookies, middleware qui vérifie le jeton via le JWKS.
+- Mise en page par famille, Copilot en panneau latéral, Mes accès, Pourquoi ce refus, Mes questions,
+  groupes masqués, indicateur d'état du LLM.
+
+**P9.2 — Pages, dans l'ordre**
+
+| Ordre | Famille | Pages | A besoin de |
+|---|---|---|---|
+| 1 | DIR | Tableau de bord, carte par wilaya, comparatifs, flux agrégés, export PDF | P6 |
+| 2 | MKT | Constructeur de segments, ciblage, export avec double validation, suivi des campagnes, rétention | P6, P2 (SoD S2) |
+| 3 | AUD | Journal et vérification de la chaîne, refus par motif, alertes d'inférence, exports, **comptes et révocation**, revue des accès, front de Pareto | P3, P4, P7 |
+| 4 | PRD | Fiche produit, potentiel, ventes croisées, répartition du score | P6 |
+| 5 | DAT | Explorateur pseudonymisé, profilage, requêtes enregistrées | P6 |
+
+**P9.3 — Qualité**
+- Format algérien (DZD, `jj/mm/aaaa`), badges de sensibilité, accessibilité, états vides.
+- Tests de bout en bout (Playwright) : connexion, une question par famille, un refus, une révocation.
+
+**Critère de fin.** Une démonstration de bout en bout par famille, en mode `mock` puis en mode `remote`.
+
+---
+
+### P10 — Mesures et rapport
+
+**Objectif.** Remplir les tableaux du mémoire avec des mesures reproductibles.
+
+**Tâches**
+- Benchmark des modèles sur la station via Tailscale (partie 15.7 du rapport) : précision, fuites, latence
+  p50 et p95, VRAM et part en GPU, **temps réseau mesuré à part**, 3 passes par modèle.
+- Choix du modèle final (le plus précis avec une p95 inférieure à 8 s).
+- Mesures de sécurité : 0 fuite sur les attaques, délai de révocation (révocation par AUD, puis refus de la
+  requête suivante), expiration de CDD.
+- Mesures du RAG (rappel@4, MRR) et de l'optimiseur (hypervolume).
+- Préparation de la démonstration : plan A (`remote`), plan B (`local`), plan C (vidéo).
+
+**Critère de fin.** Tous les tableaux du rapport sont remplis, avec les versions du pilote, d'Ollama et du modèle notées.
+
+---
+
+## 4. Dépendances et indépendances
+
+### 4.1 Matrice des dépendances
+
+Lecture : la ligne **dépend** de la colonne. ● = dépendance forte (impossible de commencer sans), ○ = dépendance
+faible (seulement pour l'intégration de fin), vide = indépendantes.
+
+| | P0 | P1 | P2 | P3 | P4 | P5 | P6 | P7 | P8 | P9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **P1** Données | ● | | | | | | | | | |
+| **P2** Matrice et PDP | ● | ● (P1.1) | | | | | | | | |
+| **P3** Authentification | ● | ● (P1.2) | ○ (postes de P2.1) | | | | | | | |
+| **P4** Anti-inférence | ● | ● | | | | | | | | |
+| **P5** Client LLM | ● | | | | | | | | | |
+| **P6** Sémantique | ● | ● | ● | ○ | ○ | ● | | | | |
+| **P7** Optimiseur | ● | ● (P1.1) | ● | | | | ● (P6.1 seul) | | | |
+| **P8** RAG | ● | ● | ● | | | ○ | ○ (P8.4) | | | |
+| **P9** Frontend | ● | | | ● (socle) | ○ (AUD) | | ● (pages) | ○ (AUD) | | |
+| **P10** Mesures | ● | ● | ● | ○ | ○ | ● | ● | ○ | ● | ○ (démo) |
+
+### 4.2 Phases indépendantes entre elles (peuvent avancer en même temps)
+
+| Groupe | Phases | Pourquoi elles sont indépendantes |
+|---|---|---|
+| **Après P0** | **P1** et **P5** | P5 ne touche que `sga.llm` et `sga.settings`, P1 ne touche que les données |
+| **Après P0** | **P8.1** (rédaction du corpus) et tout le reste | C'est du texte : il ne dépend d'aucun code |
+| **Après P0.3** | **P9.1** (socle frontend sur maquettes d'API) et tout le backend | Les contrats d'API sont figés en P0.3 |
+| **Après P1** | **P2**, **P3** et **P4** | Trois modules distincts : `sga.pdp`, `sga.auth` et `sga.iam`, `securite.*`. Seul lien : P3 lit la liste des postes, figée dès P2.1 (première journée de P2) |
+| **Après P2** | **P6** et **P7** (à partir de P6.1) | L'optimiseur n'utilise que `modele.yaml`, jamais le compilateur |
+| **Après P2** | **P7** et **P3**, **P4**, **P5**, **P8** | L'optimiseur est un module hors ligne isolé |
+| **Pendant P6** | **P9.2** (pages AUD : comptes, journal) et P6 | Les pages AUD ne passent pas par le Copilot |
+
+### 4.3 Phases dépendantes (ordre obligatoire)
+
+| Chaîne | Raison |
+|---|---|
+| **P0 → tout** | On ne construit pas sur du code qui va être supprimé, et les contrats doivent être figés |
+| **P1 → P2, P3, P4** | La matrice s'appuie sur les groupes du catalogue, `iam.poste` sur `ref.produit`, et l'anti-inférence sur `client_index` |
+| **P2 → P6** | Le PDP décide **avant** la compilation : le compilateur a besoin des modes par colonne |
+| **P5 → P6** | Le pipeline sémantique appelle le LLM via `LlmClient` (le mode `mock` suffit pour avancer) |
+| **P6.1 → P7** | La couverture se calcule à partir des indicateurs et dimensions de `modele.yaml` |
+| **P6 → P8.4** | On injecte le sens (RAG) dans un prompt qui doit déjà exister |
+| **P3 → P9.1** | Le frontend réel a besoin de la connexion (les maquettes permettent de commencer avant) |
+| **P6 → P9.2** (DIR, MKT, PRD, DAT) | Ces pages affichent les réponses du Copilot et les indicateurs compilés |
+| **P7 → page AUD « front de Pareto »** | La page affiche le résultat de l'optimiseur |
+| **P6 et P8 → P10** | On mesure le pipeline final |
+
+### 4.4 Chemin critique
+
+```
+P0 (1 sem) → P1 (1,5 sem) → P2 (1 sem) → P6 (2 sem) → P9 pages (≈1,5 sem après P6) → P10 (1 sem)
+```
+
+Environ **8 semaines** sur le chemin critique. Tout retard sur P1, P2 ou P6 retarde la fin du projet.
+P3, P4, P5, P7 et P8 ont de la marge : elles se font en parallèle du chemin critique.
+
+---
+
+## 5. Organisation dans le binôme et calendrier
+
+### 5.1 Répartition
+
+| Personne A (données, sémantique, LLM) | Personne B (identités, optimiseur, interfaces) |
+|---|---|
+| P0 avec B | P0 avec A |
+| P1 avec B | P1 avec A |
+| **P2** Matrice et PDP | **P3** Authentification JWT |
+| **P4** Anti-inférence | **P5** Client LLM et Tailscale (sa station) |
+| **P6** Couche sémantique (chemin critique) | **P7** Optimiseur |
+| **P8** RAG | **P9** Frontend |
+| **P10** Mesures, avec B pour la station | P10 avec A |
+
+### 5.2 Calendrier indicatif (en semaines)
+
+| Semaine | Personne A | Personne B |
+|---|---|---|
+| 1 | P0 : nettoyage, contrats | P0 : documentation, ADR, Tailscale sur la station |
+| 2 | P1 : catalogue, schémas | P1 : générateur, vue matérialisée |
+| 3 | P1 (fin), P2 : matrice | P5 : client LLM, puis P8.1 (corpus) |
+| 4 | P2 : PDP, Z3 | P3 : schéma `iam`, chargeur, jetons |
+| 5 | P4 : anti-inférence, puis P6.1 et P6.2 | P3 : connexion durcie, PEP, sélecteur |
+| 6 | P6 : traduction, compilateur | P7 : optimiseur (à partir de P6.1) et P9.1 (socle) |
+| 7 | P6 : `sql_guard`, pipeline, benchmark | P9.1 (socle), P9.2 : DIR |
+| 8 | P8.2 à P8.4 : RAG | P9.2 : MKT, AUD |
+| 9 | P10 : benchmark sur la station | P9.2 : PRD, DAT, tests de bout en bout |
+| 10 | P10 : rédaction des mesures | Démonstration, plans A, B et C |
+
+Points de synchronisation obligatoires :
+- **Fin de semaine 1** : contrats figés (P0.3), relus par les deux personnes.
+- **Début de semaine 3** : `matrice.yaml` avec ses postes (P2.1), dont P3 a besoin.
+- **Fin de semaine 5** : `modele.yaml` (P6.1), dont P7 a besoin.
+- **Fin de semaine 7** : API du Copilot stable, dont les pages DIR, MKT, PRD et DAT ont besoin.
+
+---
+
+## 6. Si le temps manque
+
+- **Indispensable** : P0 à P6, puis P9 avec le socle, DIR, MKT et AUD.
+- **Version réduite** :
+  - P7 : garder l'ancien optimiseur en l'assumant dans le rapport (« petit espace, vérifié par un oracle ») ;
+  - P8 : seulement réécrire le corpus et le seuil, sans recherche hybride ;
+  - P2.3 : laisser Z3 à l'exécution plutôt qu'en CI ;
+  - P3.7 et SoD S2 : revue des accès et double validation décrites dans le rapport sans être implémentées ;
+  - P9 : PRD et DAT en pages simples.
+- **À ne jamais sacrifier** : P0 (surtout les contrats de P0.3) et les tests d'attaque de P6.7.

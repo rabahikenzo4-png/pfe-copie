@@ -1,4 +1,9 @@
-"""Vérification des JWT Keycloak (RS256 uniquement, clés publiques via JWKS)."""
+"""Vérification des JWT RS256 (clés publiques via JWKS).
+
+Refonte v2 : les jetons sont émis par l'API elle-même (`sga.auth`, phase P3) et non plus par
+Keycloak. Les claims restent compatibles OIDC, pour pouvoir rebrancher un fournisseur externe
+en changeant seulement `SGA_OIDC_ISSUER` et `SGA_OIDC_JWKS_URL` (ADR 0019).
+"""
 
 from __future__ import annotations
 
@@ -15,6 +20,10 @@ from jwt.exceptions import PyJWKClientConnectionError
 from sga.iam.models import Identity, Mls, Role
 
 ALGORITHM = "RS256"
+# Contrat des jetons (ADR 0019, docs/contrats/jeton.md) : émetteur et audience internes.
+DEFAULT_ISSUER = "sga-api"
+DEFAULT_AUDIENCE = "sga"
+DEFAULT_JWKS_URL = "http://127.0.0.1:8000/.well-known/jwks.json"
 
 
 class AuthError(Exception):
@@ -28,16 +37,16 @@ class AuthUnavailable(Exception):
 @dataclass(frozen=True)
 class OidcSettings:
     issuer: str = field(
-        default_factory=lambda: os.environ.get("SGA_OIDC_ISSUER", "http://localhost:8080/realms/sga")
+        default_factory=lambda: os.environ.get("SGA_OIDC_ISSUER", DEFAULT_ISSUER)
     )
-    audience: str = field(default_factory=lambda: os.environ.get("SGA_OIDC_AUDIENCE", "sga-api"))
+    audience: str = field(
+        default_factory=lambda: os.environ.get("SGA_OIDC_AUDIENCE", DEFAULT_AUDIENCE)
+    )
     jwks_url: str = ""
 
     def __post_init__(self) -> None:
         if not self.jwks_url:
-            url = os.environ.get("SGA_OIDC_JWKS_URL") or (
-                f"{self.issuer}/protocol/openid-connect/certs"
-            )
+            url = os.environ.get("SGA_OIDC_JWKS_URL", DEFAULT_JWKS_URL)
             object.__setattr__(self, "jwks_url", url)
 
 
@@ -83,13 +92,6 @@ class JwtVerifier:
 
     def verify(self, token: str) -> Identity:
         return self._identity(self.verify_claims(token))
-
-    def verify_service(self, token: str, client_id: str) -> dict[str, Any]:
-        """Jeton d'un compte de service (client credentials) : signature, `iss`, `aud` et `azp`."""
-        claims = self.verify_claims(token)
-        if claims.get("azp") != client_id:
-            raise AuthError("wrong_client")
-        return claims
 
     def verify_claims(self, token: str) -> dict[str, Any]:
         try:
