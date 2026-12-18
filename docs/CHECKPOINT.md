@@ -14,7 +14,7 @@
 | **P1** | Catalogue, schémas `ref`/`core`, générateur au format long, vue `copilot.client_360` | fait | `4b814a3` |
 | **P2** | Matrice d'accès, PDP par famille (`sga.pdp.acces`), SoD, preuves Z3 | fait | `046b322` |
 | **P3** | Authentification interne, comptes `iam.*`, chargeur, API AUD | fait | `aae1354` |
-| **P4** | Anti-inférence transactionnelle, pool de connexions, limite sur `/ask` | fait (branche `refonte/p4-anti-inference`, **non fusionnée**) | à commiter |
+| **P4** | Anti-inférence transactionnelle, pool de connexions, limite sur `/ask` | fait | `971c198` |
 | P5 | Client LLM mock/local/remote, embeddings | **à faire (prochaine)** | |
 | P6 | Couche sémantique et nouveau pipeline | à faire (chemin critique) | |
 | P7 | Optimiseur NSGA-II de la matrice | à faire | |
@@ -22,7 +22,7 @@
 | P9 | Frontend par famille | à faire | |
 | P10 | Mesures et rapport | à faire | |
 
-- **Dépôt** : `C:\Users\amelr\OneDrive\Desktop\projet\pfe-copie`. Branche `main` = P3 incluse ; P4 est sur `refonte/p4-anti-inference` (en attente d'accord pour la fusion).
+- **Dépôt** : `C:\Users\amelr\OneDrive\Desktop\projet\pfe-copie`. Branche `main` = P4 incluse (avance rapide).
   Les branches `refonte/p0-...` à `refonte/p3-...` existent encore (supprimables).
   **Rien n'a été poussé sur GitHub** (`origin` = `rabahikenzo4-png/pfe-copie`). Ne pousser que sur demande explicite.
 - **Identité Git locale** au dépôt : `rabahikenzo4-png` et son e-mail `noreply` GitHub. Commit racine sans passé :
