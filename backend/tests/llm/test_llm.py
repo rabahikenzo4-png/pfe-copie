@@ -13,7 +13,7 @@ from sga.tools.needs import SUBSTITUTES, build_needs, substitutions
 
 
 def client_with(handler) -> OllamaClient:
-    settings = OllamaSettings(host="http://ollama.test", model="m", num_ctx=2048, seed=42)
+    settings = OllamaSettings(base_url="http://ollama.test", model="m", num_ctx=2048, seed=42)
     return OllamaClient(settings, transport=httpx.MockTransport(handler))
 
 

@@ -1,6 +1,6 @@
-# CHECKPOINT : reprise de la refonte à partir de P5
+# CHECKPOINT : reprise de la refonte à partir de P6
 
-> **Écrit le 2026-12-18**, à la fin de la phase P4. À lire en premier dans une nouvelle session, avec
+> **Écrit le 2026-12-18**, à la fin de la phase P5. À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
@@ -15,14 +15,14 @@
 | **P2** | Matrice d'accès, PDP par famille (`sga.pdp.acces`), SoD, preuves Z3 | fait | `046b322` |
 | **P3** | Authentification interne, comptes `iam.*`, chargeur, API AUD | fait | `aae1354` |
 | **P4** | Anti-inférence transactionnelle, pool de connexions, limite sur `/ask` | fait | `971c198` |
-| P5 | Client LLM mock/local/remote, embeddings | **à faire (prochaine)** | |
-| P6 | Couche sémantique et nouveau pipeline | à faire (chemin critique) | |
+| **P5** | Client LLM mock/local/remote, embeddings | fait | à jour dans `git log` |
+| P6 | Couche sémantique et nouveau pipeline | **à faire (prochaine, chemin critique)** | |
 | P7 | Optimiseur NSGA-II de la matrice | à faire | |
 | P8 | RAG recâblé | à faire | |
 | P9 | Frontend par famille | à faire | |
 | P10 | Mesures et rapport | à faire | |
 
-- **Dépôt** : `C:\Users\amelr\OneDrive\Desktop\projet\pfe-copie`. Branche `main` = P4 incluse (avance rapide).
+- **Dépôt** : `C:\Users\amelr\OneDrive\Desktop\projet\pfe-copie`. Branche `main` = P5 incluse (avance rapide).
   Les branches `refonte/p0-...` à `refonte/p3-...` existent encore (supprimables).
   **Rien n'a été poussé sur GitHub** (`origin` = `rabahikenzo4-png/pfe-copie`). Ne pousser que sur demande explicite.
 - **Identité Git locale** au dépôt : `rabahikenzo4-png` et son e-mail `noreply` GitHub. Commit racine sans passé :
@@ -133,9 +133,26 @@ sur `/ask` (429), file LLM bornée (503 `file_saturee`). `load_normalise` appell
 - Tests d'intégration : `make_db` ferme les pools (`sga.connexions.fermer_tout`) avant de supprimer la base ; tout nouveau test PostgreSQL doit en faire autant.
 - `uv sync` sous OneDrive : `UV_LINK_MODE=copy uv sync`, à relancer jusqu'à réussite.
 
+## 5 bis. P5 : ce qui a été fait
+
+`sga.llm.{client,mock,factory,wiring}`, réglages `LLM_MODE` (`local` par défaut ; `mock` seulement en `dev` et `test`), `OLLAMA_BASE_URL` (remplace `OLLAMA_HOST`),
+`EMBED_MODE`, `EMBED_MODEL` (remplace `OLLAMA_EMBED_MODEL`) ; délai de connexion 5 s séparé du délai de génération ; `rag_chunks.embed_model` ;
+`llm_mode` dans chaque entrée d'audit ; `GET /etat-llm` ; `POST /ask` en `503 llm_indisponible`. Voir le plan, « Réalisé en P5 ».
+
+**À savoir pour P6** :
+- Contrat du mode `mock` : le message `user` envoyé à `LlmClient.chat` doit être **la question seule** (le contexte va dans `system`) ; la fixture est
+  trouvée par la question normalisée. P6 réécrit le benchmark de 50 questions : ses réponses attendues serviront de fixtures (`tests/fixtures/llm/*.json`,
+  `{"question", "requete"}`, validées par `requete.schema.json`). Aujourd'hui il n'y a que les 3 exemples de `semantic/exemples`.
+- `AuditAvecContexte` enveloppe le magasin d'audit : toute nouvelle entrée porte `llm_mode`. Ne pas écrire de champ `llm_mode` soi-même (erreur).
+- Le mode `mock` n'est pas prévu dans Docker (fixtures hors de l'image) ; le garde-fou refuse `mock` hors `dev` et `test`.
+- **Non vérifié** : `remote`. Tailscale est déconnecté sur le portable ; le binôme doit encore confirmer Ollama et le pilote à jour, `tailscale serve` du port
+  11434, le partage de la machine et l'ACL (rapport v2, 15.3). Avec `LLM_MODE=remote` et `OLLAMA_BASE_URL=http://<station>:11434`, tester `GET /etat-llm`.
+- Un index RAG ingéré avant P5 est marqué `inconnu` : la recherche le refuse tant que `python -m sga.tools.rag_pg` n'a pas ré-ingéré le corpus.
+- `sga.settings init` tirait parfois un secret refusé par son propre validateur (fragment « todo », « secret »…) : corrigé (`token()` retire ces tirages).
+
 ## 6. Les phases suivantes (résumé, détail dans le plan)
 
-- **P5 — Client LLM** (indépendante, 3 jours) : `MockLlmClient` (fixtures `backend/tests/fixtures/llm/*.json`), `OllamaClient` avec `OLLAMA_BASE_URL`
+- **P5 — Client LLM** (FAIT, voir 5 bis ; résumé de départ conservé) : `MockLlmClient` (fixtures `backend/tests/fixtures/llm/*.json`), `OllamaClient` avec `OLLAMA_BASE_URL`
   (remplace `OLLAMA_HOST`) et délais séparés (5 s de connexion), `LLM_MODE` (mock, local, remote), refus de démarrer en `mock` hors dev et test,
   `EMBED_MODE`, `embed_model` stocké avec chaque vecteur, mode LLM écrit dans l'audit. `llm/client.py` définit déjà un `Protocol LlmClient`.
   **Prérequis à vérifier avec le binôme** (jamais confirmé) : Ollama et pilote à jour sur la station, `tailscale serve` du port 11434,

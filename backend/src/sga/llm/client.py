@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 import httpx
@@ -14,30 +13,56 @@ class LlmError(Exception):
 
 
 class LlmClient(Protocol):
+    mode: str  # "mock" | "local" | "remote" : inscrit dans le journal d'audit et les mesures
+
     def chat(self, system: str, user: str, schema: dict[str, Any] | None = None) -> str: ...
+
+    def disponible(self) -> bool:
+        """Le moteur répond-il ? Ne lève jamais ; borné par le délai de connexion."""
+        ...
+
+
+CONNECT_TIMEOUT_S = 5.0  # station éteinte ou injoignable : échec en quelques secondes (défaut P4)
 
 
 @dataclass(frozen=True)
 class OllamaSettings:
-    host: str = field(default_factory=lambda: os.environ.get("OLLAMA_HOST", "http://localhost:11434"))
-    model: str = field(default_factory=lambda: os.environ.get("OLLAMA_MODEL", "qwen2.5-coder:1.5b"))
-    num_ctx: int = field(default_factory=lambda: int(os.environ.get("OLLAMA_NUM_CTX", "4096")))
-    timeout: float = field(default_factory=lambda: float(os.environ.get("OLLAMA_TIMEOUT", "180")))
+    """Réglages du client. Aucune lecture de l'environnement ici : `sga.settings` les fournit."""
+
+    base_url: str
+    model: str
+    num_ctx: int = 4096
+    connect_timeout: float = CONNECT_TIMEOUT_S
+    read_timeout: float = 180.0  # génération
     seed: int = 42
+
+    def timeout(self) -> httpx.Timeout:
+        return httpx.Timeout(
+            self.read_timeout, connect=self.connect_timeout, pool=self.connect_timeout
+        )
 
 
 class OllamaClient:
-    """Température 0 et graine fixe : sorties reproductibles."""
+    """Température 0 et graine fixe : sorties reproductibles. `local` et `remote` sont la même
+    classe : seule l'URL change (rapport v2, 15.4)."""
 
     def __init__(
-        self, settings: OllamaSettings | None = None, transport: httpx.BaseTransport | None = None
+        self,
+        settings: OllamaSettings,
+        transport: httpx.BaseTransport | None = None,
+        mode: str = "local",
     ) -> None:
-        self.settings = settings or OllamaSettings()
+        self.settings, self.mode = settings, mode
         self._http = httpx.Client(
-            base_url=self.settings.host.rstrip("/"),
-            timeout=self.settings.timeout,
-            transport=transport,
+            base_url=settings.base_url.rstrip("/"), timeout=settings.timeout(), transport=transport
         )
+
+    def disponible(self) -> bool:
+        try:
+            self._http.get("/api/tags").raise_for_status()
+        except httpx.HTTPError:
+            return False
+        return True
 
     def chat(self, system: str, user: str, schema: dict[str, Any] | None = None) -> str:
         body: dict[str, Any] = {

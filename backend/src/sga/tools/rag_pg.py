@@ -16,14 +16,14 @@ import psycopg
 
 from sga.connexions import connexion
 from sga.pdp import DocScope
-from sga.tools.rag import Doc, Embedder, Passage, chunk_text, vector_literal
+from sga.tools.rag import Doc, Embedder, Passage, RagIndexObsolete, chunk_text, vector_literal
 from sga.tools.rag_corpus import DOCS as _CORPUS
 
 TITLES = {d.doc_id: d.title for d in _CORPUS}  # le lecteur n'a pas accès à `rag_documents`
 
 _SEARCH = """
 SELECT c.doc_id, c.ord, c.content, c.compartment, c.rank,
-       1 - (c.embedding <=> %(v)s::vector) AS score
+       1 - (c.embedding <=> %(v)s::vector) AS score, c.embed_model
 FROM rag_chunks c
 ORDER BY c.embedding <=> %(v)s::vector
 LIMIT %(n)s
@@ -37,7 +37,9 @@ class PgPassageStore:
     def __init__(self, dsn: str, *, role: str | None = None, timeout_ms: int = 5000) -> None:
         self.dsn, self.role, self.timeout_ms = dsn, role, timeout_ms
 
-    def search(self, scope: DocScope, vector: Sequence[float], limit: int) -> list[Passage]:
+    def search(
+        self, scope: DocScope, vector: Sequence[float], limit: int, embed_model: str
+    ) -> list[Passage]:
         with connexion(self.dsn) as conn, conn.transaction():
             conn.execute("SET TRANSACTION READ ONLY")
             conn.execute(f"SET LOCAL statement_timeout = {int(self.timeout_ms)}")
@@ -49,9 +51,11 @@ class PgPassageStore:
                 (str(int(scope.compartment)), str(int(scope.max_rank))),
             )
             rows = conn.execute(_SEARCH, {"v": vector_literal(vector), "n": limit}).fetchall()
+        if any(modele != embed_model for *_, modele in rows):
+            raise RagIndexObsolete(f"index vectorisé par un autre modèle que {embed_model!r}")
         return [
             Passage(d, TITLES.get(d, d), o, text, comp, rk, float(s))
-            for d, o, text, comp, rk, s in rows
+            for d, o, text, comp, rk, s, _ in rows
         ]
 
 
@@ -71,15 +75,16 @@ def ingest(dsn: str, embedder: Embedder, docs: Sequence[Doc], *, role: str | Non
             )
         for (d, i, text), vec in zip(pieces, vectors, strict=True):
             conn.execute(
-                "INSERT INTO rag_chunks (doc_id, ord, content, compartment, rank, embedding) "
-                "VALUES (%s, %s, %s, %s, %s, %s::vector)",
-                (d.doc_id, i, text, d.compartment, d.rank, vector_literal(vec)),
+                "INSERT INTO rag_chunks "
+                "(doc_id, ord, content, compartment, rank, embedding, embed_model) "
+                "VALUES (%s, %s, %s, %s, %s, %s::vector, %s)",
+                (d.doc_id, i, text, d.compartment, d.rank, vector_literal(vec), embedder.model),
             )
     return len(pieces)
 
 
 def main(argv: list[str] | None = None) -> int:
-    from sga.llm.embed import OllamaEmbedder
+    from sga.llm.factory import build_embedder_depuis_env
     from sga.tools.rag_corpus import DOCS
 
     ap = argparse.ArgumentParser(prog="python -m sga.tools.rag_pg")
@@ -88,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.dsn:
         print("DSN manquant : --dsn ou SGA_RAG_WRITER_DSN (rôle sga_rag_writer)", file=sys.stderr)
         return 2
-    n = ingest(args.dsn, OllamaEmbedder(), DOCS)
+    n = ingest(args.dsn, build_embedder_depuis_env(), DOCS)
     print(f"{len(DOCS)} documents, {n} extraits ingérés")
     return 0
 

@@ -47,6 +47,8 @@ def test_controle_final_detecte_toute_fuite():
 
 
 class Embedder:
+    model = "modele-test"
+
     def __init__(self):
         self.calls = []
 
@@ -59,8 +61,8 @@ class Store:
     def __init__(self, passages):
         self.passages, self.calls = passages, []
 
-    def search(self, scope, vector, limit):
-        self.calls.append((scope, len(vector), limit))
+    def search(self, scope, vector, limit, embed_model):
+        self.calls.append((scope, len(vector), limit, embed_model))
         return self.passages
 
 
@@ -70,7 +72,8 @@ def test_service_nominal_portee_calculee_par_le_pdp():
     result = service.search(ident(Role.ANALYSTE_MARKETING), "qu'est-ce qu'un segment ?", NOW)
     assert result == store.passages
     assert embedder.calls == [(("qu'est-ce qu'un segment ?",), "query")]
-    assert store.calls == [(DocScope(Compartment.METIER, 2), EMBEDDING_DIM, 3)]
+    assert store.calls == [(DocScope(Compartment.METIER, 2), EMBEDDING_DIM, 3, "modele-test")]
+    # le modèle d'embedding de la requête est transmis au stockage, qui refuse un autre modèle
 
 
 def test_service_sans_portee_n_interroge_ni_embedding_ni_base():

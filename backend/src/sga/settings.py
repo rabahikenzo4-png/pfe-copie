@@ -38,6 +38,9 @@ DSN_VARIABLES = {
     "auth_dsn": "SGA_AUTH_DSN",
 }
 ENVIRONNEMENTS = ("dev", "test", "prod")
+LLM_MODES = ("mock", "local", "remote")
+EMBED_MODES = ("mock", "ollama")
+MODES_SIMULES_PERMIS = ("dev", "test")  # `mock` (LLM ou embeddings) refusé ailleurs (P5)
 _KID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
 
@@ -114,6 +117,17 @@ class Settings:
     demo_selector: bool = False  # sélecteur de profils : SGA_ENV=dev uniquement
     jwt_previous_public_key_file: str | None = None  # rotation : ancienne clé publique
     jwt_previous_kid: str | None = None
+    # LLM (P5). Pas des secrets : valeurs par défaut sûres, `mock` jamais implicite.
+    llm_mode: str = "local"  # mock | local | remote (`local` et `remote` : même client, autre URL)
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "qwen2.5-coder:1.5b"
+    ollama_num_ctx: int = 4096
+    ollama_timeout: float = 180.0  # délai de génération ; la connexion a son propre délai (5 s)
+    llm_fixtures_dir: str = "tests/fixtures/llm"  # lu seulement en mode `mock`
+    embed_mode: str = "ollama"  # mock | ollama
+    embed_base_url: str = "http://127.0.0.1:11434"
+    embed_model: str = "nomic-embed-text"
+    embed_num_gpu: int = 0  # 0 : CPU ; négatif : réglage par défaut d'Ollama
 
     @property
     def mode_demo(self) -> bool:
@@ -138,6 +152,8 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         problems.append("SGA_DEMO_SELECTOR : 0 ou 1 attendu")
     elif demo == "1" and environnement != "dev":
         problems.append("SGA_DEMO_SELECTOR=1 exige SGA_ENV=dev (accès sans mot de passe)")
+    llm, problemes_llm = reglages_llm(env, environnement)
+    problems += problemes_llm
     if problems:
         raise SettingsError(problems)
     assert neo4j and key  # noqa: S101 - garanti par l'absence de problème
@@ -151,7 +167,62 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         demo_selector=demo == "1",
         jwt_previous_public_key_file=env.get("SGA_JWT_PREVIOUS_PUBLIC_KEY_FILE") or None,
         jwt_previous_kid=env.get("SGA_JWT_PREVIOUS_KID") or None,
+        **llm,
     )
+
+
+def _url_http(valeur: str) -> bool:
+    try:
+        parts = urlsplit(valeur)
+        return parts.scheme in ("http", "https") and bool(parts.hostname) and not parts.password
+    except ValueError:
+        return False
+
+
+def _nombre(env: Mapping[str, str], nom: str, defaut: str, conversion, minimum, problems) -> object:
+    brut = env.get(nom, defaut)
+    try:
+        valeur = conversion(brut)
+    except ValueError:
+        problems.append(f"{nom} : nombre attendu")
+        return None
+    if valeur < minimum:
+        problems.append(f"{nom} : au moins {minimum} attendu")
+        return None
+    return valeur
+
+
+def reglages_llm(env: Mapping[str, str], environnement: str) -> tuple[dict, list[str]]:
+    """LLM et embeddings : modes, URL, délais. `mock` n'existe qu'en `dev` et en `test`."""
+    problems: list[str] = []
+    defauts = Settings.__dataclass_fields__
+    out: dict = {}
+    for champ, variable, permis in (
+        ("llm_mode", "LLM_MODE", LLM_MODES),
+        ("embed_mode", "EMBED_MODE", EMBED_MODES),
+    ):
+        valeur = env.get(variable, defauts[champ].default)
+        if valeur not in permis:
+            problems.append(f"{variable} : une de {permis} attendue")
+        elif valeur == "mock" and environnement not in MODES_SIMULES_PERMIS:
+            problems.append(f"{variable}=mock exige SGA_ENV=dev ou test (réponses simulées)")
+        out[champ] = valeur
+    urls = (("ollama_base_url", "OLLAMA_BASE_URL"), ("embed_base_url", "EMBED_BASE_URL"))
+    for champ, variable in urls:
+        valeur = env.get(variable, defauts[champ].default)
+        if not _url_http(valeur):
+            problems.append(f"{variable} : URL http(s) sans mot de passe attendue")
+        out[champ] = valeur
+    for champ, variable in (("ollama_model", "OLLAMA_MODEL"), ("embed_model", "EMBED_MODEL")):
+        valeur = env.get(variable, defauts[champ].default).strip()
+        if not valeur:
+            problems.append(f"{variable} est vide")
+        out[champ] = valeur
+    out["llm_fixtures_dir"] = env.get("LLM_FIXTURES_DIR", defauts["llm_fixtures_dir"].default)
+    out["ollama_num_ctx"] = _nombre(env, "OLLAMA_NUM_CTX", "4096", int, 512, problems)
+    out["ollama_timeout"] = _nombre(env, "OLLAMA_TIMEOUT", "180", float, 1.0, problems)
+    out["embed_num_gpu"] = _nombre(env, "OLLAMA_EMBED_NUM_GPU", "0", int, -1, problems)
+    return out, problems
 
 
 def _problemes_jetons(env: Mapping[str, str]) -> list[str]:
@@ -195,8 +266,14 @@ def require_dsn(name: str, env: Mapping[str, str] | None = None) -> str:
 
 # --- génération d'un .env --------------------------------------------------------------------
 def token() -> str:
-    """Secret aléatoire de 43 caractères (256 bits), alphabet base64 URL-safe."""
-    return secrets.token_urlsafe(32)
+    """Secret aléatoire de 43 caractères (256 bits), alphabet base64 URL-safe.
+
+    Un tirage qui contient par hasard un fragment de gabarit (« todo », « secret »…) serait refusé
+    par `weakness` : on le retire (probabilité d'environ 1 sur 1000 par fichier généré)."""
+    while True:
+        valeur = secrets.token_urlsafe(32)
+        if weakness(valeur) is None:
+            return valeur
 
 
 _DB = "sga"

@@ -18,7 +18,7 @@ Référence : `cahier_des_charges_et_architecture_technique_pfe_sga.md`, **tel q
 7. **MIN/MAX interdits sur les colonnes « agrégat seul »** (`extremum_not_allowed`).
 
 ## Reprise d'une session : lire d'abord `docs/CHECKPOINT.md`
-Il donne l'état réel (P0 à P4 faites, **reprise à P5**), l'environnement, les pièges, les règles suivies et les questions ouvertes.
+Il donne l'état réel (P0 à P5 faites, **reprise à P6**), l'environnement, les pièges, les règles suivies et les questions ouvertes.
 
 ## Méthode de travail
 - **Refonte v2 en cours (2026-12-18)** : suivre `docs/PLAN_REFONTE_V2.md` (phases P0 à P10, dépendances partie 4)
@@ -58,4 +58,6 @@ policy/{schemas,exemples}/   semantic/   docs/{adr,contrats}/   .github/workflow
 - Comptes : `cd backend; uv run python -m sga.iam charger` (projette `policy/utilisateurs.yaml` dans `iam.*`),
   `... mot-de-passe LOGIN`, `... reactiver LOGIN --motif TEXTE` ; nécessitent `SGA_AUTH_DSN` et `SGA_AUDIT_WRITER_DSN`
   dans l'environnement. Le sélecteur de profils exige `SGA_ENV=dev` : l'API refuse de démarrer sinon.
+- LLM (P5) : `LLM_MODE=mock` (sans GPU, `SGA_ENV=dev` ou `test` seulement, fixtures `backend/tests/fixtures/llm/`), `local` (défaut) ou `remote`
+  (`OLLAMA_BASE_URL=http://<station>:11434`) ; même classe, seule l'URL change. `GET /etat-llm` donne le mode et la disponibilité.
 - Secrets : `cd backend; uv run python -m sga.settings init` (écrit `../.env`) puis `docker compose --env-file ../.env ...`.

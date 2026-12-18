@@ -27,6 +27,11 @@ class RagLeak(Exception):  # noqa: N818 - nom métier
     """Extrait hors portée retourné par le stockage : alerte de sécurité, rien n'est rendu."""
 
 
+class RagIndexObsolete(Exception):  # noqa: N818 - nom métier
+    """Des extraits ont été vectorisés par un autre modèle que celui des requêtes : comparer leurs
+    vecteurs n'aurait aucun sens. Un changement de modèle impose une ré-ingestion complète."""
+
+
 @dataclass(frozen=True)
 class Doc:
     doc_id: str
@@ -48,13 +53,17 @@ class Passage:
 
 
 class Embedder(Protocol):
+    model: str  # nom du modèle d'embedding, stocké avec chaque vecteur
+
     def embed(
         self, texts: Sequence[str], kind: Literal["document", "query"]
     ) -> list[list[float]]: ...
 
 
 class PassageStore(Protocol):
-    def search(self, scope: DocScope, vector: Sequence[float], limit: int) -> list[Passage]: ...
+    def search(
+        self, scope: DocScope, vector: Sequence[float], limit: int, embed_model: str
+    ) -> list[Passage]: ...
 
 
 def chunk_text(body: str, max_chars: int = MAX_CHUNK_CHARS) -> list[str]:
@@ -109,6 +118,6 @@ class RagService:
         if scope is None:
             raise RagDenied
         (vector,) = self.embedder.embed([question], "query")
-        passages = self.store.search(scope, vector, self.limit)
+        passages = self.store.search(scope, vector, self.limit, self.embedder.model)
         ensure_visible(scope, passages)
         return passages

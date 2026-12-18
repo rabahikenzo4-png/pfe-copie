@@ -280,3 +280,66 @@ def test_init_genere_la_cle_de_signature_a_cote_du_env_et_la_conserve(tmp_path, 
     cible.unlink()  # .env perdu : une nouvelle configuration réutilise la clé existante
     assert s.main(["init", str(cible)]) == 0
     assert cle.read_bytes() == contenu and "conservée" in capsys.readouterr().out
+
+
+# --- LLM et embeddings (P5) --------------------------------------------------------------------
+def test_reglages_llm_par_defaut_sont_sur_local_et_jamais_mock():
+    r = load_settings(generate_env())
+    assert (r.llm_mode, r.embed_mode) == ("local", "ollama")
+    assert (r.ollama_base_url, r.embed_base_url) == ("http://127.0.0.1:11434",) * 2
+    assert (r.ollama_model, r.embed_model) == ("qwen2.5-coder:1.5b", "nomic-embed-text")
+    assert (r.ollama_num_ctx, r.ollama_timeout, r.embed_num_gpu) == (4096, 180.0, 0)
+
+
+def test_reglages_llm_lus_dans_l_environnement():
+    r = load_settings({
+        **generate_env(), "LLM_MODE": "remote", "OLLAMA_BASE_URL": "http://st:11434",
+        "OLLAMA_MODEL": "qwen2.5-coder:14b", "OLLAMA_NUM_CTX": "8192", "OLLAMA_TIMEOUT": "60",
+        "EMBED_MODE": "mock", "EMBED_BASE_URL": "https://emb:1", "EMBED_MODEL": "m",
+        "OLLAMA_EMBED_NUM_GPU": "-1", "LLM_FIXTURES_DIR": "/f",
+    })  # fmt: skip
+    assert (r.llm_mode, r.ollama_base_url, r.ollama_model) == (
+        "remote", "http://st:11434", "qwen2.5-coder:14b",
+    )  # fmt: skip
+    assert (r.ollama_num_ctx, r.ollama_timeout, r.embed_num_gpu) == (8192, 60.0, -1)
+    assert (r.embed_mode, r.embed_base_url, r.embed_model, r.llm_fixtures_dir) == (
+        "mock", "https://emb:1", "m", "/f",
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize("variable", ["LLM_MODE", "EMBED_MODE"])
+@pytest.mark.parametrize("environnement", ["prod", "staging"])
+def test_mock_refuse_hors_dev_et_test(variable, environnement):
+    env = {**generate_env(), "SGA_ENV": environnement, "SGA_DEMO_SELECTOR": "0", variable: "mock"}
+    with pytest.raises(SettingsError) as e:
+        load_settings(env)
+    assert variable in str(e.value)
+
+
+@pytest.mark.parametrize("environnement", ["dev", "test"])
+def test_mock_permis_en_dev_et_en_test(environnement):
+    env = {**generate_env(), "SGA_ENV": environnement, "SGA_DEMO_SELECTOR": "0"}
+    r = load_settings({**env, "LLM_MODE": "mock", "EMBED_MODE": "mock"})
+    assert (r.llm_mode, r.embed_mode) == ("mock", "mock")
+
+
+@pytest.mark.parametrize(
+    "variable, valeur",
+    [
+        ("LLM_MODE", "cloud"), ("EMBED_MODE", "remote"), ("OLLAMA_BASE_URL", "ftp://x"),
+        ("OLLAMA_BASE_URL", "http://u:motdepasse@x:1"), ("EMBED_BASE_URL", "pas une url"),
+        ("EMBED_BASE_URL", "http://[::1"), ("OLLAMA_MODEL", "  "), ("EMBED_MODEL", ""),
+        ("OLLAMA_NUM_CTX", "grand"), ("OLLAMA_NUM_CTX", "10"), ("OLLAMA_TIMEOUT", "0"),
+        ("OLLAMA_EMBED_NUM_GPU", "-2"),
+    ],
+)  # fmt: skip
+def test_reglages_llm_invalides_refuses(variable, valeur):
+    with pytest.raises(SettingsError) as e:
+        load_settings({**generate_env(), variable: valeur})
+    assert variable in str(e.value)
+
+
+def test_token_ecarte_les_tirages_qui_contiennent_un_fragment_de_gabarit(monkeypatch):
+    tirages = iter(["xxTODOxx" + "a" * 35, "b" * 43])
+    monkeypatch.setattr(s.secrets, "token_urlsafe", lambda n: next(tirages))
+    assert s.token() == "b" * 43

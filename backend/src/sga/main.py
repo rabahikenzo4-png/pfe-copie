@@ -19,7 +19,10 @@ from sga.auth.erreurs import ErreurApi, gerer_erreur_api, gerer_validation
 from sga.auth.routes import aud, auth, socle
 from sga.auth.routes import demo as routes_demo
 from sga.iam.models import Identity
-from sga.pep.entry import current_identity
+from sga.llm.client import LlmClient
+from sga.llm.wiring import get_llm
+from sga.pdp.acces.modele import Principal
+from sga.pep.entry import current_identity, current_principal
 from sga.pep.pipeline import MAX_QUESTION, CopilotPipeline
 from sga.pep.wiring import get_pipeline
 from sga.securite.garde_ask import GardeAsk, get_garde_ask
@@ -78,7 +81,19 @@ def ask(
     Limite par `sub` (429) puis file d'attente bornée devant le LLM (503), avant tout traitement.
     """
     with garde.entrer(identity.sub):
-        return pipeline.ask(identity, body.question).to_dict()
+        reponse = pipeline.ask(identity, body.question)
+    if reponse.code == "llm_indisponible":  # contrat : 503 et non 200 (station éteinte, P5)
+        raise ErreurApi(503, "llm_indisponible", reponse.message)
+    return reponse.to_dict()
+
+
+@copilot.get("/etat-llm")
+def etat_llm(
+    _: Annotated[Principal, Depends(current_principal)],
+    llm: Annotated[LlmClient, Depends(get_llm)],
+) -> dict[str, Any]:
+    """Mode du moteur de langage et sa disponibilité (borné par le délai de connexion, 5 s)."""
+    return {"mode": llm.mode, "disponible": llm.disponible()}
 
 
 def creer_app(*, demo: bool = False) -> FastAPI:

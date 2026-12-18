@@ -12,7 +12,7 @@ from sga.tools.rag import Passage
 
 
 def embedder(handler) -> OllamaEmbedder:
-    settings = OllamaSettings(host="http://ollama.test", model="m")
+    settings = OllamaSettings(base_url="http://ollama.test", model="m")
     transport = httpx.MockTransport(handler)
     return OllamaEmbedder(settings, model="nomic-embed-text", transport=transport)
 
@@ -91,17 +91,18 @@ def test_embedding_degenere_refuse():
     assert len(one.embed(["a"], "query")) == 1  # un seul texte : rien à comparer
 
 
-def test_embedding_gpu_laisse_au_choix_d_ollama_si_negatif(monkeypatch):
+def test_embedding_gpu_laisse_au_choix_d_ollama_si_negatif():
     seen = {}
 
     def handler(request):
         seen.update(json.loads(request.content))
         return httpx.Response(200, json={"embeddings": vectors(1)})
 
-    settings = OllamaSettings(host="http://ollama.test", model="m")
+    settings = OllamaSettings(base_url="http://ollama.test", model="m")
     transport = httpx.MockTransport(handler)
-    OllamaEmbedder(settings, num_gpu=-1, transport=transport).embed(["a"], "query")
+    OllamaEmbedder(settings, "nomic-embed-text", num_gpu=-1, transport=transport).embed(
+        ["a"], "query"
+    )
     assert "options" not in seen
-    monkeypatch.setenv("OLLAMA_EMBED_NUM_GPU", "-1")
-    OllamaEmbedder(settings, transport=transport).embed(["a"], "query")
-    assert "options" not in seen
+    OllamaEmbedder(settings, "nomic-embed-text", transport=transport).embed(["a"], "query")
+    assert seen["options"] == {"num_gpu": 0}  # CPU par défaut

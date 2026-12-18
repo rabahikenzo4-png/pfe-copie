@@ -102,14 +102,19 @@ services:
       SGA_DEMO_SELECTOR: ${SGA_DEMO_SELECTOR:-0}
       SGA_RACINE: /depot  # policy/ est monté en lecture seule
       SGA_AUTH_DSN: postgresql://sga_auth:${SGA_AUTH_PASSWORD:?SGA_AUTH_PASSWORD manquant (voir .env.example)}@postgres:5432/${POSTGRES_DB:-sga}
-      # Ollama tourne sur l'hôte (GPU) ; PostgreSQL et Neo4j via le réseau Docker.
-      OLLAMA_HOST: ${OLLAMA_HOST_FOR_DOCKER:-http://host.docker.internal:11434}
+      # Ollama tourne sur l'hôte (ou, en `remote`, sur la station via Tailscale) ; PostgreSQL et
+      # Neo4j via le réseau Docker. Le mode `mock` n'est pas prévu ici (fixtures hors de l'image).
+      LLM_MODE: ${LLM_MODE:-local}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL_FOR_DOCKER:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-coder:1.5b}
+      OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-180}
+      EMBED_MODE: ${EMBED_MODE:-ollama}
+      EMBED_BASE_URL: ${EMBED_BASE_URL_FOR_DOCKER:-http://host.docker.internal:11434}
       SGA_APP_READER_DSN: postgresql://sga_app_reader:${SGA_APP_READER_PASSWORD:?SGA_APP_READER_PASSWORD manquant (voir .env.example)}@postgres:5432/${POSTGRES_DB:-sga}
       SGA_AUDIT_WRITER_DSN: postgresql://sga_audit_writer:${SGA_AUDIT_WRITER_PASSWORD:?SGA_AUDIT_WRITER_PASSWORD manquant (voir .env.example)}@postgres:5432/${POSTGRES_DB:-sga}
       SGA_INFERENCE_DSN: postgresql://sga_inference:${SGA_INFERENCE_PASSWORD:?SGA_INFERENCE_PASSWORD manquant (voir .env.example)}@postgres:5432/${POSTGRES_DB:-sga}
       SGA_RAG_DSN: postgresql://sga_rag_reader:${SGA_RAG_READER_PASSWORD:?SGA_RAG_READER_PASSWORD manquant (voir .env.example)}@postgres:5432/${POSTGRES_DB:-sga}
-      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
+      EMBED_MODEL: ${EMBED_MODEL:-nomic-embed-text}
       SGA_NEO4J_URI: bolt://neo4j:7687
       SGA_NEO4J_PASSWORD: ${SGA_NEO4J_PASSWORD:?SGA_NEO4J_PASSWORD manquant (voir .env.example)}
       SGA_PSEUDO_HMAC_KEY: ${SGA_PSEUDO_HMAC_KEY:?SGA_PSEUDO_HMAC_KEY manquant (voir .env.example)}

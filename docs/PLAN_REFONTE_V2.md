@@ -295,6 +295,18 @@ variable (partie 15.4 du rapport, défaut P4).
 **Critère de fin.** Changer `LLM_MODE` ne modifie aucun autre fichier. Station coupée : réponse `503` en
 moins de 6 secondes. Le test d'architecture passe.
 
+**Réalisé en P5 :** `sga.llm.client` (`OllamaSettings(base_url, model, connect_timeout=5, read_timeout)`, `OllamaClient(mode=…)`,
+`disponible()`), `sga.llm.mock` (`MockLlmClient` sur `tests/fixtures/llm/*.json`, clé = question normalisée ; `MockEmbedder`),
+`sga.llm.factory` (`build_llm_client`, `build_embedder`, `build_embedder_depuis_env` pour l'outil d'ingestion), `sga.llm.wiring.get_llm`,
+réglages `LLM_MODE`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_NUM_CTX`, `OLLAMA_TIMEOUT`, `LLM_FIXTURES_DIR`, `EMBED_MODE`, `EMBED_BASE_URL`,
+`EMBED_MODEL`, `OLLAMA_EMBED_NUM_GPU` dans `sga.settings` (`mock` refusé hors `dev` et `test`) ; `rag_chunks.embed_model` (stocké avec
+chaque vecteur, `RagIndexObsolete` si un autre modèle apparaît) ; `sga.audit.contexte.AuditAvecContexte` (`llm_mode` dans **chaque** entrée
+d'audit, y compris celles de l'authentification) ; `GET /etat-llm` ; `POST /ask` renvoie `503 llm_indisponible` au lieu de `200`.
+Mesuré : station injoignable, échec en **5,0 s**. Vérifié en réel : `local` (qwen2.5-coder:1.5b et nomic-embed-text sur le portable).
+*Non vérifié :* `remote` (Tailscale déconnecté), jamais testé avec la station du binôme. *Écarts au plan :* le mode LLM est inscrit par
+une enveloppe du magasin d'audit (et non dans le code du pipeline, remplacé en P6) ; `OLLAMA_HOST` n'est plus lu nulle part ;
+`OLLAMA_EMBED_MODEL` est devenu `EMBED_MODEL` ; la limite de débit de P4 et la file LLM restent inchangées.
+
 ---
 
 ### P6 — Couche sémantique et nouveau pipeline

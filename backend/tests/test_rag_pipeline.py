@@ -55,6 +55,8 @@ class FakeExecutor:
 
 
 class FakeEmbedder:
+    model = "modele-test"
+
     def embed(self, texts, kind):
         return [[0.0] * EMBEDDING_DIM for _ in texts]
 
@@ -63,7 +65,7 @@ class FakeStore:
     def __init__(self, passages=(), error=None):
         self.passages, self.error, self.scopes = list(passages), error, []
 
-    def search(self, scope, vector, limit):
+    def search(self, scope, vector, limit, embed_model):
         self.scopes.append(scope)
         if self.error:
             raise self.error

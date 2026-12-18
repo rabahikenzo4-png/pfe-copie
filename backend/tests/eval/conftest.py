@@ -10,7 +10,8 @@ import os
 
 import pytest
 
-from sga.llm.client import LlmError, OllamaClient
+from sga.llm.client import LlmError, OllamaClient, OllamaSettings
+from sga.settings import reglages_llm
 from sga.tools.executor import ExecutionError, SqlExecutor
 
 from .support import ADMIN_DSN, APP_READER_DSN
@@ -33,7 +34,10 @@ def eval_executor():
 def eval_llm():
     if os.environ.get("SGA_EVAL") != "1":
         pytest.skip("benchmark non demandé (SGA_EVAL=1)")
-    llm = OllamaClient()
+    reglages, _ = reglages_llm(os.environ, "dev")
+    llm = OllamaClient(
+        OllamaSettings(base_url=reglages["ollama_base_url"], model=reglages["ollama_model"])
+    )
     try:
         llm.loaded_models()
     except LlmError as exc:

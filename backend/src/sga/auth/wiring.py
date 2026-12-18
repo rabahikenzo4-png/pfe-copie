@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+from sga.audit.contexte import AuditAvecContexte
 from sga.audit.store import PgAuditStore
 from sga.auth.cles import Cles, charger_cles
 from sga.auth.comptes import GestionComptes
@@ -40,7 +41,8 @@ def get_stockage() -> Stockage:
 
 @lru_cache
 def get_audit():
-    return PgAuditStore(get_settings().audit_writer_dsn).append
+    s = get_settings()
+    return AuditAvecContexte(PgAuditStore(s.audit_writer_dsn), llm_mode=s.llm_mode).append
 
 
 @lru_cache

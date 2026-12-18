@@ -78,8 +78,12 @@ CREATE TABLE IF NOT EXISTS rag_chunks (
     compartment  smallint  NOT NULL CHECK (compartment BETWEEN 0 AND 2),
     rank         smallint  NOT NULL CHECK (rank BETWEEN 1 AND 3),
     embedding    vector(768) NOT NULL,
+    embed_model  text      NOT NULL,   -- modèle qui a produit le vecteur (P5) : jamais comparé à un autre
     UNIQUE (doc_id, ord)
 );
+-- Base créée avant P5 : les anciens vecteurs sont marqués 'inconnu' (refusés à la recherche : ré-ingérer).
+ALTER TABLE rag_chunks ADD COLUMN IF NOT EXISTS embed_model text NOT NULL DEFAULT 'inconnu';
+ALTER TABLE rag_chunks ALTER COLUMN embed_model DROP DEFAULT;
 
 ALTER TABLE rag_chunks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE rag_chunks FORCE ROW LEVEL SECURITY;   -- s'applique aussi au propriétaire des tables

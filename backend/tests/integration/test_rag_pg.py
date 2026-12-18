@@ -16,7 +16,7 @@ from sga.iam.models import Role
 from sga.pdp import Compartment, DocScope, document_scope
 from sga.pep.gateway import GovernanceGateway
 from sga.pep.pipeline import CopilotPipeline
-from sga.tools.rag import EMBEDDING_DIM, RagDenied, RagService, vector_literal
+from sga.tools.rag import EMBEDDING_DIM, RagDenied, RagIndexObsolete, RagService, vector_literal
 from sga.tools.rag_corpus import DOCS, canary_of
 from sga.tools.rag_pg import PgPassageStore, ingest
 
@@ -28,6 +28,8 @@ pytestmark = pytest.mark.integration
 
 class HashEmbedder:
     """Vecteurs pseudo-aléatoires déterministes (aucun appel à Ollama)."""
+
+    model = "hash-test"
 
     def embed(self, texts, kind):
         out = []
@@ -59,7 +61,7 @@ def store(dsn):
 
 def search_all(dsn, scope):
     vector = HashEmbedder().embed(["glossaire"], "query")[0]
-    return store(dsn).search(scope, vector, 1000)
+    return store(dsn).search(scope, vector, 1000, HashEmbedder.model)
 
 
 # --- corpus et ingestion ---------------------------------------------------------------------
@@ -110,6 +112,15 @@ def test_service_complet_refuse_sans_portee(rag_dsn):
     passages = service.search(ident(Role.ANALYSTE_MARKETING), "segment", NOW)
     assert 0 < len(passages) <= 4 and all(p.rank <= 2 and p.compartment == 0 for p in passages)
     assert all(p.title for p in passages)
+
+
+def test_un_index_vectorise_par_un_autre_modele_est_refuse(rag_dsn):
+    scope = document_scope(ident(Role.ANALYSTE_MARKETING), NOW)
+    with pytest.raises(RagIndexObsolete):
+        store(rag_dsn).search(scope, [0.0] * 768, 5, "un-autre-modele")
+    with psycopg.connect(rag_dsn) as conn:
+        modeles = {m for (m,) in conn.execute("SELECT DISTINCT embed_model FROM rag_chunks")}
+    assert modeles == {HashEmbedder.model}  # chaque extrait porte le modèle qui l'a produit
 
 
 # --- niveau 2 : row-level security attaquée en SQL direct ------------------------------------

@@ -7,8 +7,9 @@ from fastapi.testclient import TestClient
 
 from sga.auth.erreurs import ErreurApi
 from sga.auth.limite import LimiteDebit
+from sga.llm.wiring import get_llm
 from sga.main import creer_app
-from sga.pep.entry import current_identity
+from sga.pep.entry import current_identity, current_principal
 from sga.pep.wiring import get_pipeline
 from sga.securite.file_attente import FileAttente
 from sga.securite.garde_ask import GardeAsk, get_garde_ask
@@ -59,7 +60,11 @@ def test_un_refus_de_limite_ne_prend_pas_de_place_dans_la_file():
 
 class PipelineFactice:
     def ask(self, identity, question):
-        return SimpleNamespace(to_dict=lambda: {"sub": identity.sub, "question": question})
+        if question == "panne":
+            return SimpleNamespace(code="llm_indisponible", message="Moteur indisponible.")
+        return SimpleNamespace(
+            code="ok", to_dict=lambda: {"sub": identity.sub, "question": question}
+        )
 
 
 @pytest.fixture
@@ -84,6 +89,28 @@ def test_route_ask_limitee_par_sub(client):
     )  # fmt: skip
 
 
+def test_llm_injoignable_donne_503_et_non_200(client):
+    r = client.post("/ask", json={"question": "panne"})
+    assert (r.status_code, r.json()["erreur"]) == (503, "llm_indisponible")
+
+
 def test_garde_par_defaut_est_unique_et_configuree():
     g = get_garde_ask()
     assert g is get_garde_ask() and g.limite.maximum == 10 and g.limite.fenetre == 60.0
+
+
+def test_etat_llm_donne_le_mode_et_la_disponibilite():
+    class Llm:
+        mode, up = "remote", False
+
+        def disponible(self):
+            return self.up
+
+    llm = Llm()
+    app = creer_app()
+    app.dependency_overrides[current_principal] = lambda: SimpleNamespace(sub="u1")
+    app.dependency_overrides[get_llm] = lambda: llm
+    c = TestClient(app)
+    assert c.get("/etat-llm").json() == {"mode": "remote", "disponible": False}
+    llm.up = True
+    assert c.get("/etat-llm").json() == {"mode": "remote", "disponible": True}
