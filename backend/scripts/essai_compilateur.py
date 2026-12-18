@@ -3,12 +3,15 @@
     cd backend
     uv run --no-sync python scripts/essai_compilateur.py DIR '<requete JSON>'
 
-Sans 2e argument, une requête d'exemple est utilisée. Lit `../.env` (SGA_APP_READER_DSN), hôte
-forcé à 127.0.0.1. Lecture seule. Outil de développement : ne fait pas partie de l'application.
+Sans 2e argument, une requête d'exemple est utilisée. Le SQL passe par le contrôle P6.5 avant
+exécution. Option `--attaque max|identite|seuil|jointure` : altère le SQL compilé pour montrer que
+le contrôle le refuse (rien n'est alors exécuté). Lit `../.env` (SGA_APP_READER_DSN), hôte forcé à
+127.0.0.1. Lecture seule. Outil de développement : ne fait pas partie de l'application.
 """
 
 import json
 import sys
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -18,6 +21,7 @@ from sga.pdp.acces import Moteur, Principal, charger_matrice
 from sga.policy.catalogue import charger_catalogue
 from sga.semantique.compilateur import ErreurCompilation, compiler
 from sga.semantique.contexte import calculer_contexte
+from sga.semantique.controle import ControleRefuse, controler
 from sga.semantique.modele import charger_modele
 from sga.semantique.validation import Rejet, valider
 
@@ -44,9 +48,23 @@ def dsn_lecteur() -> str:
     raise SystemExit("SGA_APP_READER_DSN absent de .env")
 
 
+ATTAQUES = {
+    "max": ("AVG(", "MAX("),
+    "identite": ("ref.segment", "core.client_identite"),
+    "seuil": ("COUNT(DISTINCT c.id_client) >= %(p", "COUNT(DISTINCT c.id_client) > %(p"),
+    "jointure": (
+        "LEFT JOIN ref.segment AS j1 ON j1.id_segment = c.id_segment",
+        "CROSS JOIN ref.segment AS j1",
+    ),
+}  # fmt: skip
+
+
 def main() -> None:
-    famille = (sys.argv[1] if len(sys.argv) > 1 else "DIR").upper()
-    requete = json.loads(sys.argv[2]) if len(sys.argv) > 2 else EXEMPLE
+    args = sys.argv[1:]
+    attaque = args.pop(args.index("--attaque") + 1) if "--attaque" in args else None
+    args = [a for a in args if a != "--attaque"]
+    famille = (args[0] if args else "DIR").upper()
+    requete = json.loads(args[1]) if len(args) > 1 else EXEMPLE
     poste, produit = POSTES[famille]
     cat = charger_catalogue()
     moteur = Moteur(charger_matrice(catalogue=cat), cat)
@@ -63,6 +81,16 @@ def main() -> None:
     except (Rejet, ErreurCompilation) as exc:
         print(f"REFUSÉ : {exc}")
         return
+    if attaque:
+        ancien, nouveau = ATTAQUES[attaque]
+        compilation = replace(compilation, sql=compilation.sql.replace(ancien, nouveau))
+        print(f"ATTAQUE « {attaque} » : {ancien.strip()!r} remplacé par {nouveau.strip()!r}")
+    try:
+        controler(compilation, modele, moteur.matrice.k)
+    except ControleRefuse as exc:
+        print(f"SQL REFUSÉ PAR LE CONTRÔLE : {exc}\nRien n'a été exécuté.")
+        return
+    print("Contrôle du SQL : accepté.")
     if validee.equivalences:
         print("Équivalences appliquées :", [(e.de, e.vers) for e in validee.equivalences])
     print("\nSQL :\n", compilation.sql, "\n\nParamètres :", dict(compilation.params))

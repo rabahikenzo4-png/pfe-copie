@@ -1,6 +1,6 @@
-# CHECKPOINT : reprise de la refonte au milieu de P6 (P6.4 faite, reprendre à P6.5)
+# CHECKPOINT : reprise de la refonte au milieu de P6 (P6.5 faite, reprendre à P6.6)
 
-> **Écrit le 2026-12-18**, pendant la phase P6 (P6.1 à P6.4 commitées). **Lire d'abord la section 0.** À lire en premier dans une nouvelle session, avec
+> **Écrit le 2026-12-18**, pendant la phase P6 (P6.1 à P6.5 commitées). **Lire d'abord la section 0.** À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
@@ -39,8 +39,21 @@
   - `LEFT JOIN` partout : un client sans mouvement forme un groupe `mois = NULL` si l'axe `mois` est demandé (aucun cas dans le jeu synthétique).
   - Les rôles `sga_app_reader` et `sga_inference` voient les quasi-identifiants exacts de `core.client` ; la restriction est faite par PDP, validation et compilateur.
   - Une base déjà créée n'a pas le script 14 : `Get-Content infra\postgres\init\14_lecture_semantique.sql | docker exec -i sga-v2-postgres-1 psql -U sga -d sga` (ou `down -v`).
-- **Prochaine étape : P6.5** (`sql_guard` étendu : jointures déclarées seulement, `relations` de la compilation, MIN/MAX refusés, paramètres liés), puis P6.6 à P6.8.
-- Dernière suite complète (fin de P6.4, avec PostgreSQL et Neo4j) : 1893 réussis, 37 ignorés, couverture 100 % ; `ruff` et `lint-imports` (4 contrats) verts.
+- **P6.5 commitée** : `sga.semantique.controle` : `controler(compilation, modele, k, max_lignes=1000)` lève `ControleRefuse(code, detail)`.
+  Il **relit** le SQL compilé avec sqlglot, indépendamment du compilateur, sur les trois textes. Il impose : une seule instruction SELECT sans commentaire ;
+  liste blanche de nœuds ; **aucun MIN ni MAX** ; relations déclarées dans le modèle (+ `securite.client_index` dans `groupes_sql` seulement), jamais `core.client_identite` ;
+  jointures déclarées (`LEFT JOIN` sur la clé du modèle, restrictions sur les colonnes déclarées, `NOT EXISTS` du dernier calcul de la forme exacte du compilateur) ;
+  valeurs uniquement par paramètres liés, littéraux limités à ceux du modèle ; `HAVING COUNT(DISTINCT c.id_client) >= k` avec **exactement le k de la politique**
+  (`< k` pour `masques_sql`) ; limite liée de 1 à `max_lignes` ; aucune colonne non agrégée hors du `GROUP BY` ; colonnes du résultat = `Compilation.colonnes`.
+  100 % de branches (69 tests, dont tout le modèle compilé puis contrôlé). Codes : `sql_invalide`, `commentaire`, `instructions_multiples`, `extremum_interdit`,
+  `noeud_interdit`, `parametre_invalide`, `parametre_inconnu`, `litteral_interdit`, `groupement_invalide`, `relation_non_declaree`, `alias_invalide`, `alias_inconnu`,
+  `radical_interdit`, `colonne_non_qualifiee`, `jointure_non_declaree`, `structure_invalide`, `seuil_absent`, `seuil_invalide`, `limite_invalide`.
+  **Écart au plan** : l'ancien `sql_guard` (SQL écrit par le LLM sur la vue des 39 variables) n'a PAS été étendu : il est supprimé en P6.8. Le contrôle du SQL compilé
+  est un module neuf, sans dépendance sur l'ancien. `scripts/essai_compilateur.py --attaque max|identite|seuil|jointure` montre un refus.
+- **Prochaine étape : P6.6** (pipeline découpé : `entree`, `semantique`, `decision`, `compilation`, `controle`, `execution`, `sortie` ; appeler `controler` entre la compilation
+  et l'exécution ; paramètres liés dans `SqlExecutor` et `SourceGroupesPg` ; branchement de `GardeInference.admettre` ; `/ask` sur `current_principal` et `Moteur` ;
+  correspondance des motifs de refus, y compris `ControleRefuse`, vers le contrat `docs/contrats/api.md`), puis P6.7 et P6.8.
+- Dernière suite complète (fin de P6.5, avec PostgreSQL et Neo4j) : 1962 réussis, 37 ignorés, couverture 100 % ; `ruff` et `lint-imports` (4 contrats) verts.
   `tests/integration/test_iam_pg.py::test_connexion_revocation_et_journal_sur_postgresql` a échoué une fois dans la suite complète mais passe seul : instable, à surveiller.
 
 ### Conception retenue (déjà dans le code, à suivre pour la suite)

@@ -9,6 +9,7 @@ from sga.pdp.acces import Moteur, Principal, charger_matrice
 from sga.policy.catalogue import charger_catalogue
 from sga.semantique.compilateur import compiler
 from sga.semantique.contexte import calculer_contexte
+from sga.semantique.controle import controler
 from sga.semantique.modele import charger_modele
 from sga.semantique.validation import valider
 
@@ -31,7 +32,9 @@ def contexte_dir(modele):
 
 
 def compiler_dir(contexte_dir, modele, k=5, **req):
-    return compiler(valider({"outil": "donnees", **req}, contexte_dir, modele), modele, k)
+    c = compiler(valider({"outil": "donnees", **req}, contexte_dir, modele), modele, k)
+    controler(c, modele, k)  # tout SQL exécuté dans ces tests a passé la seconde barrière
+    return c
 
 
 def executer(pg, role, sql, params):
