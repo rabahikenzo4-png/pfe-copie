@@ -4,8 +4,9 @@ Un jeton émis avant l'instant de révocation de l'utilisateur est refusé immé
 (`token_revoked`), sans attendre son expiration. Si le registre de révocation est injoignable,
 l'accès est refusé (503, fail-closed).
 
-Refonte v2 (P0) : l'émetteur Keycloak est supprimé. Le registre de révocation reste dans Neo4j
-jusqu'à P3, qui le remplace par `iam.revocation` (PostgreSQL) et l'émission interne des jetons.
+Refonte v2 (P3) : les jetons sont émis par l'API (`sga.auth`) et la révocation vit dans
+`iam.revocation` (PostgreSQL). `current_principal` est le contrôle d'entrée du nouveau PDP ;
+`current_identity` (rôle, direction, MLS) sert encore les routes de l'ancien pipeline jusqu'à P6.
 """
 
 from __future__ import annotations
@@ -13,11 +14,15 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Annotated, Protocol
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from sga.auth.controle import Controleur
+from sga.auth.cookies import COOKIE_ACCES
+from sga.auth.wiring import get_controleur
 from sga.iam.jwt import AuthError, AuthUnavailable, JwtVerifier, OidcSettings
 from sga.iam.models import Identity
+from sga.pdp.acces.modele import Principal
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -31,12 +36,33 @@ def get_verifier() -> JwtVerifier:
     return JwtVerifier(OidcSettings())
 
 
+class _RevocationsPostgres:
+    """Adaptateur de l'ancien protocole `revoked_before` sur le magasin `iam.revocation`."""
+
+    def revoked_before(self, sub: str) -> int | None:
+        from sga.auth.wiring import get_stockage
+
+        return get_stockage().revoque_avant(sub)
+
+
 @lru_cache
 def get_revocations() -> Revocations:
-    from sga.graph.client import get_driver
-    from sga.graph.identity_store import GraphIdentityStore
+    return _RevocationsPostgres()
 
-    return GraphIdentityStore(get_driver())
+
+def jeton_de(request: Request) -> str | None:
+    """Jeton d'accès : en-tête `Authorization: Bearer` (outils, tests) ou cookie du navigateur."""
+    entete = request.headers.get("authorization", "")
+    if entete.lower().startswith("bearer "):
+        return entete[7:].strip() or None
+    return request.cookies.get(COOKIE_ACCES)
+
+
+def current_principal(
+    request: Request, controleur: Annotated[Controleur, Depends(get_controleur)]
+) -> Principal:
+    """Contrôle d'entrée du nouveau PDP : lève `ErreurApi` (401, 503) sinon."""
+    return controleur.authentifier(jeton_de(request))
 
 
 def _check_revocation(identity: Identity, revocations: Revocations) -> None:

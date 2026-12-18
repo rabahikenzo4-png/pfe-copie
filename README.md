@@ -20,10 +20,12 @@ Données **100 % synthétiques** (graine 42), rien ne sort de l'infrastructure l
 | **P0** | Suppression de midPoint, Keycloak et du parcours RH ; contrats figés ; socle Docker allégé | **fait** |
 | **P1** | Catalogue des données, schémas `ref` et `core`, générateur au format long, vue matérialisée `copilot.client_360` | **fait** (l'ancien schéma coexiste jusqu'à P6) |
 | **P2** | Matrice d'accès (`policy/matrice.yaml`), PDP par famille (`sga.pdp.acces`), SoD, 15 invariants prouvés par Z3 | **fait** (l'ancien PDP coexiste jusqu'à P6) |
-| P3 à P10 | Authentification JWT, anti-inférence, client LLM, couche sémantique, optimiseur, RAG, frontend, mesures | à faire |
+| **P3** | Authentification interne : jetons RS256, comptes `iam.*`, chargeur YAML, connexion durcie, révocation, API AUD des comptes | **fait** (`/ask` reste sur l'ancien pipeline jusqu'à P6) |
+| P4 à P10 | Anti-inférence, client LLM, couche sémantique, optimiseur, RAG, frontend, mesures | à faire |
 
-Entre P0 et P3, l'API n'a pas d'émetteur de jetons : elle vérifie des jetons RS256 (les tests en génèrent),
-l'émission interne arrive en phase P3 (ADR 0019).
+Premiers comptes : `python -m sga.iam charger` (projette `policy/utilisateurs.yaml`), puis
+`python -m sga.iam mot-de-passe <login>` ; ou, en développement seulement (`SGA_ENV=dev`), le sélecteur de profils
+`/auth/demo/profils`. Voir l'ADR 0019.
 
 ## Démarrage
 

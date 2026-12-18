@@ -35,7 +35,10 @@ DSN_VARIABLES = {
     "audit_writer_dsn": "SGA_AUDIT_WRITER_DSN",
     "inference_dsn": "SGA_INFERENCE_DSN",
     "rag_dsn": "SGA_RAG_DSN",
+    "auth_dsn": "SGA_AUTH_DSN",
 }
+ENVIRONNEMENTS = ("dev", "test", "prod")
+_KID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
 
 class SettingsError(RuntimeError):
@@ -102,8 +105,19 @@ class Settings:
     audit_writer_dsn: str
     inference_dsn: str
     rag_dsn: str
+    auth_dsn: str
     neo4j_password: str
     pseudo_hmac_key: str  # clé HMAC du pseudonyme du radical (D4)
+    jwt_private_key_file: str  # clé RS256 de signature des jetons (ADR 0019), hors Git
+    jwt_kid: str
+    env: str = "prod"  # absent = prod : le plus restrictif
+    demo_selector: bool = False  # sélecteur de profils : SGA_ENV=dev uniquement
+    jwt_previous_public_key_file: str | None = None  # rotation : ancienne clé publique
+    jwt_previous_kid: str | None = None
+
+    @property
+    def mode_demo(self) -> bool:
+        return self.env == "dev" and self.demo_selector
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
@@ -115,6 +129,15 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     key = _check_secret(env, "SGA_PSEUDO_HMAC_KEY", problems, min_length=MIN_HMAC_KEY_LENGTH)
     if key is not None and not _KEY_ALPHABET.match(key):
         problems.append("SGA_PSEUDO_HMAC_KEY : caractères autorisés = A-Z a-z 0-9 _ - (base64 URL)")
+    problems += _problemes_jetons(env)
+    environnement = env.get("SGA_ENV", "prod")
+    demo = env.get("SGA_DEMO_SELECTOR", "0")
+    if environnement not in ENVIRONNEMENTS:
+        problems.append(f"SGA_ENV : une de {ENVIRONNEMENTS} attendue")
+    if demo not in ("0", "1"):
+        problems.append("SGA_DEMO_SELECTOR : 0 ou 1 attendu")
+    elif demo == "1" and environnement != "dev":
+        problems.append("SGA_DEMO_SELECTOR=1 exige SGA_ENV=dev (accès sans mot de passe)")
     if problems:
         raise SettingsError(problems)
     assert neo4j and key  # noqa: S101 - garanti par l'absence de problème
@@ -122,7 +145,26 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         **dsns,  # type: ignore[arg-type]
         neo4j_password=neo4j,
         pseudo_hmac_key=key,
+        jwt_private_key_file=env["SGA_JWT_PRIVATE_KEY_FILE"],
+        jwt_kid=env["SGA_JWT_KID"],
+        env=environnement,
+        demo_selector=demo == "1",
+        jwt_previous_public_key_file=env.get("SGA_JWT_PREVIOUS_PUBLIC_KEY_FILE") or None,
+        jwt_previous_kid=env.get("SGA_JWT_PREVIOUS_KID") or None,
     )
+
+
+def _problemes_jetons(env: Mapping[str, str]) -> list[str]:
+    """Clé de signature : chemin et `kid` obligatoires ; le contenu est lu au démarrage."""
+    problems: list[str] = []
+    if not env.get("SGA_JWT_PRIVATE_KEY_FILE"):
+        problems.append("SGA_JWT_PRIVATE_KEY_FILE est absent ou vide")
+    if not _KID.match(env.get("SGA_JWT_KID", "")):
+        problems.append("SGA_JWT_KID : 8 à 64 caractères A-Z a-z 0-9 _ - attendus")
+    precedente = (env.get("SGA_JWT_PREVIOUS_PUBLIC_KEY_FILE"), env.get("SGA_JWT_PREVIOUS_KID"))
+    if bool(precedente[0]) != bool(precedente[1]):
+        problems.append("SGA_JWT_PREVIOUS_PUBLIC_KEY_FILE et SGA_JWT_PREVIOUS_KID vont ensemble")
+    return problems
 
 
 @lru_cache
@@ -135,6 +177,16 @@ def require_secret(name: str, env: Mapping[str, str] | None = None) -> str:
     """Un seul secret obligatoire (outils hors API : graphe, audit)."""
     problems: list[str] = []
     value = _check_secret(os.environ if env is None else env, name, problems)
+    if problems:
+        raise SettingsError(problems)
+    assert value  # noqa: S101
+    return value
+
+
+def require_dsn(name: str, env: Mapping[str, str] | None = None) -> str:
+    """Un seul DSN obligatoire (outils hors API : chargeur des comptes)."""
+    problems: list[str] = []
+    value = _check_dsn(os.environ if env is None else env, name, problems)
     if problems:
         raise SettingsError(problems)
     assert value  # noqa: S101
@@ -158,6 +210,7 @@ _ROLE_PASSWORDS = {
     "SGA_INFERENCE_PASSWORD": "sga_inference",
     "SGA_RAG_READER_PASSWORD": "sga_rag_reader",
     "SGA_RAG_WRITER_PASSWORD": "sga_rag_writer",
+    "SGA_AUTH_PASSWORD": "sga_auth",
 }
 _PLAIN = ("POSTGRES_PASSWORD", "SGA_NEO4J_PASSWORD")
 # DSN de l'API (hôte) -> variable du mot de passe de son rôle.
@@ -166,12 +219,18 @@ _DSN_PASSWORDS = {
     "SGA_AUDIT_WRITER_DSN": "SGA_AUDIT_WRITER_PASSWORD",
     "SGA_INFERENCE_DSN": "SGA_INFERENCE_PASSWORD",
     "SGA_RAG_DSN": "SGA_RAG_READER_PASSWORD",
+    "SGA_AUTH_DSN": "SGA_AUTH_PASSWORD",
 }
+CLE_PAR_DEFAUT = "../secrets/jwt-rs256.pem"
 
 
-def generate_env() -> dict[str, str]:
+def generate_env(cle_privee: str = CLE_PAR_DEFAUT) -> dict[str, str]:
     """Toutes les variables secrètes, générées. Les DSN de l'hôte sont déduits des mots de passe."""
     values = {name: token() for name in (*_ROLE_PASSWORDS, *_PLAIN)}
+    values["SGA_JWT_PRIVATE_KEY_FILE"] = cle_privee
+    values["SGA_JWT_KID"] = secrets.token_hex(8)
+    values["SGA_ENV"] = "dev"  # le .env généré sert au développement local
+    values["SGA_DEMO_SELECTOR"] = "1"
     raw_key = base64.urlsafe_b64encode(secrets.token_bytes(32))
     values["SGA_PSEUDO_HMAC_KEY"] = raw_key.decode().rstrip("=")
     # 127.0.0.1 et non localhost : sous Windows, localhost vise d'abord ::1 (non publié).
@@ -191,7 +250,15 @@ def _init(path: Path) -> int:
     if path.exists():
         print(f"{path} existe déjà : rien n'est écrasé.", file=sys.stderr)
         return 1
-    path.write_text(render_env(generate_env()), encoding="utf-8")
+    from sga.auth.cles import generer_cle_privee
+
+    cle = path.resolve().parent / "secrets" / "jwt-rs256.pem"
+    if cle.exists():
+        print(f"{cle} existe déjà : la clé de signature est conservée.")
+    else:
+        generer_cle_privee(cle)
+        print(f"{cle} créé (clé RS256 de signature des jetons, hors Git).")
+    path.write_text(render_env(generate_env(str(cle))), encoding="utf-8")
     print(f"{path} créé (secrets aléatoires). À compléter avec les variables de .env.example.")
     return 0
 

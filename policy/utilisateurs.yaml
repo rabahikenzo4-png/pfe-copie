@@ -1,0 +1,32 @@
+# Comptes de démonstration, 100 % fictifs. Source de vérité de QUI occupe QUEL poste et jusqu'à quand
+# (contrat : policy/schemas/utilisateurs.schema.json ; rapport v2, partie 10.1).
+# Le poste (policy/matrice.yaml) donne la famille et, pour PRD, le produit : ne rien d'autre ici.
+# AUCUN mot de passe dans ce fichier, jamais : `python -m sga.iam mot-de-passe <login>`.
+# Toute modification passe par une revue de code (auteur différent du relecteur : SoD S4), puis
+# `python -m sga.iam charger`. Retirer un compte le désactive ; changer de poste ou de fin de
+# contrat révoque ses jetons.
+version: 1
+utilisateurs:
+  # --- DIR : direction et pilotage
+  - {sub: u-dir-01, login: n.amrani, nom: Amrani, prenom: Nadia, poste: DIR_RETAIL}
+  - {sub: u-dir-02, login: y.messaoud, nom: Messaoud, prenom: Yacine, poste: CONTROLEUR_GESTION_COM}
+  # --- MKT : marketing et fidélisation
+  - {sub: u-mkt-01, login: l.bouzid, nom: Bouzid, prenom: Lila, poste: RESP_CRM}
+  - {sub: u-mkt-02, login: m.cherif, nom: Cherif, prenom: Mehdi, poste: CHARGE_CAMPAGNES}
+  # CDD qui se termine bientôt : sert à la démonstration de l'échéance de contrat et de l'UCON
+  - {sub: u-mkt-03, login: r.hamidi, nom: Hamidi, prenom: Rania, poste: RESP_RETENTION, valid_until: "2027-01-10"}
+  # --- PRD : un chef de produit par produit, le poste porte la portée ABAC
+  - {sub: u-prd-01, login: k.benali, nom: Benali, prenom: Karim, poste: CDP_EPARGNE, valid_until: "2027-04-05"}
+  - {sub: u-prd-02, login: s.talbi, nom: Talbi, prenom: Samia, poste: CDP_PPI}
+  - {sub: u-prd-03, login: a.ouali, nom: Ouali, prenom: Anis, poste: CDP_PPO}
+  - {sub: u-prd-04, login: f.zerrouki, nom: Zerrouki, prenom: Farid, poste: CDP_MOTO}
+  - {sub: u-prd-05, login: h.larbi, nom: Larbi, prenom: Hanane, poste: CDP_LOCATION}
+  - {sub: u-prd-06, login: i.boukhari, nom: Boukhari, prenom: Ines, poste: CDP_CARTE}
+  - {sub: u-prd-07, login: o.djebbar, nom: Djebbar, prenom: Omar, poste: CDP_PACK}
+  - {sub: u-prd-08, login: d.kaci, nom: Kaci, prenom: Dalila, poste: RESP_DIGITAL}
+  # --- DAT : études et data
+  - {sub: u-dat-01, login: t.slimani, nom: Slimani, prenom: Tarek, poste: DATA_ANALYST}
+  - {sub: u-dat-02, login: w.merabet, nom: Merabet, prenom: Widad, poste: CHARGE_ETUDES_MKT}
+  # --- AUD : conformité et audit. Deux au moins : aucun ne peut agir sur son propre compte (S1)
+  - {sub: u-aud-01, login: s.haddad, nom: Haddad, prenom: Sarah, poste: DPO}
+  - {sub: u-aud-02, login: b.khelifi, nom: Khelifi, prenom: Bilal, poste: RSSI}

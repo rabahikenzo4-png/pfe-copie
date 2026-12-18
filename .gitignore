@@ -7,6 +7,7 @@ __pycache__/
 dist/
 *.egg-info/
 .env
+secrets/
 node_modules/
 .next/
 *.log

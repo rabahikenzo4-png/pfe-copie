@@ -11,6 +11,7 @@ Un catalogue invalide lève `CatalogueError` qui liste **tous** les problèmes (
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -20,7 +21,9 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 from sga.synthetic.domains import PRODUIT_CODES, PRODUITS_AVEC_SCORE
 
-RACINE = Path(__file__).resolve().parents[4]
+# Dans l'image Docker, le dépôt n'est pas au-dessus du paquet : SGA_RACINE désigne le dossier qui
+# contient `policy/` (monté en lecture seule).
+RACINE = Path(os.environ.get("SGA_RACINE") or Path(__file__).resolve().parents[4])
 CATALOGUE_PATH = RACINE / "policy" / "catalogue.yaml"
 SCHEMA_PATH = RACINE / "policy" / "schemas" / "catalogue.schema.json"
 

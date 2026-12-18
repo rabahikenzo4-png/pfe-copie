@@ -35,10 +35,34 @@ cahier des charges (« Gestion dynamique du cycle de vie RH, NLP → IGA »).
 9. **Réversibilité** : les claims et le JWKS sont compatibles OIDC. Rebrancher Keycloak revient à changer
    `SGA_OIDC_ISSUER` et `SGA_OIDC_JWKS_URL`, sans toucher au PEP ni au PDP.
 
-## Transition (P0 → P3)
-Entre P0 et P3, aucun émetteur de jetons n'existe : l'API vérifie des jetons RS256 (tests avec des clés générées),
-et le registre de révocation reste lu dans Neo4j (`graph/identity_store.py`, réduit à la lecture). P3 le remplace par
-`iam.revocation` et supprime ce module.
+## Mise en œuvre (phase P3, 2026-12-18)
+**Où.** `sga.auth` (clés, mots de passe, jetons, service de connexion, contrôle d'entrée, gestion des comptes par AUD,
+routes), `sga.iam.chargeur` et `sga.iam.cli` (`python -m sga.iam charger | mot-de-passe | reactiver`), schéma `iam`
+(`12_iam.sql`), rôle PostgreSQL `sga_auth`. `graph/identity_store.py` (Neo4j) est supprimé. Les routes `/me` et `/ask`
+restent sur l'ancien pipeline (rôle, direction, MLS) jusqu'à P6 ; le nouveau contrôle d'entrée est `current_principal`.
+
+**Écarts et précisions par rapport au rapport v2**
+- Une **révocation par un auditeur bloque le compte** (`actif = false`, `desactive_par` = l'auditeur). Le rapport ne parlait que
+  d'invalider les jetons, mais un compte compromis pourrait alors se reconnecter aussitôt avec son mot de passe.
+  Le chargeur **ne réactive pas** un compte bloqué par un auditeur ; seule la commande `reactiver` le fait, et le journal l'enregistre.
+  Un compte retiré du YAML est désactivé par `systeme` et revient tout seul s'il réapparaît.
+- Colonnes ajoutées à `iam.utilisateurs` : `desactive_par`, `motif_desactivation`, `derniere_connexion` (page AUD des comptes).
+- Se déconnecter écrit une révocation (`revoque_par = systeme`, car `CHECK revoque_par <> sub`) et ferme la session.
+- La révocation est comparée à `iat` en **secondes entières** : une connexion dans la même seconde qu'une révocation est refusée.
+- Le jeton de rafraîchissement est à **usage unique** (rotation). La détection de rejeu d'un ancien jeton n'est pas implémentée.
+- Les échecs de connexion sont journalisés avec le sub du compte visé, ou `anonyme` pour un login inconnu ; les refus `429` ne le
+  sont pas (ils amplifieraient une attaque dans le journal chaîné). Si le journal est indisponible, **aucun jeton n'est émis**.
+- Les erreurs `422` ne renvoient jamais la valeur saisie (le comportement par défaut de FastAPI renverrait un mot de passe).
+
+**Limites connues, assumées**
+- La limite de débit par adresse IP est en mémoire d'un seul processus et ne voit pas l'adresse réelle derrière un proxy.
+- Une connexion PostgreSQL par opération : le pool arrive en phase P4.
+- Les mots de passe se définissent en ligne de commande par un opérateur ; il n'y a pas de changement de mot de passe en libre-service.
+- Le sélecteur de profils s'appuie sur `SGA_ENV` : la protection est la configuration, d'où le refus de démarrer en cas d'incohérence.
+
+## Transition (P0 → P3, terminée)
+Entre P0 et P3, aucun émetteur de jetons n'existait. P3 émet les jetons, remplace le registre de révocation par `iam.revocation`
+et supprime le module Neo4j.
 
 ## Conséquences
 - Perdu par rapport au cahier : le parsing RH en langage naturel, les workflows d'approbation et la réconciliation

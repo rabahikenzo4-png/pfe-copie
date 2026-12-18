@@ -52,4 +52,7 @@ policy/{schemas,exemples}/   semantic/   docs/{adr,contrats}/   .github/workflow
 - Tests d'intégration : `SGA_TEST_DSN` (PostgreSQL) et `SGA_TEST_NEO4J_URI` (Neo4j), sinon ignorés.
 - Schéma normalisé : après toute modification de `policy/catalogue.yaml` ou des référentiels,
   `cd backend; uv run python -m sga.policy.ddl` régénère `10_ref_donnees.sql` et `11_client_360.sql` (un test vérifie qu'ils sont à jour).
+- Comptes : `cd backend; uv run python -m sga.iam charger` (projette `policy/utilisateurs.yaml` dans `iam.*`),
+  `... mot-de-passe LOGIN`, `... reactiver LOGIN --motif TEXTE` ; nécessitent `SGA_AUTH_DSN` et `SGA_AUDIT_WRITER_DSN`
+  dans l'environnement. Le sélecteur de profils exige `SGA_ENV=dev` : l'API refuse de démarrer sinon.
 - Secrets : `cd backend; uv run python -m sga.settings init` (écrit `../.env`) puis `docker compose --env-file ../.env ...`.

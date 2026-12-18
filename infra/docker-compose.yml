@@ -21,6 +21,7 @@ services:
       SGA_INFERENCE_PASSWORD: ${SGA_INFERENCE_PASSWORD:?SGA_INFERENCE_PASSWORD manquant (voir .env.example)}
       SGA_RAG_READER_PASSWORD: ${SGA_RAG_READER_PASSWORD:?SGA_RAG_READER_PASSWORD manquant (voir .env.example)}
       SGA_RAG_WRITER_PASSWORD: ${SGA_RAG_WRITER_PASSWORD:?SGA_RAG_WRITER_PASSWORD manquant (voir .env.example)}
+      SGA_AUTH_PASSWORD: ${SGA_AUTH_PASSWORD:?SGA_AUTH_PASSWORD manquant (voir .env.example)}
     # Réglages pour le portable (WSL2 plafonné à 5 Go) : voir RAPPORT_EXPERT_REFONTE_2, partie 15.2.
     command: ["postgres", "-c", "shared_buffers=256MB", "-c", "work_mem=16MB"]
     ports:
@@ -30,7 +31,9 @@ services:
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     mem_limit: 1g
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sga} -d ${POSTGRES_DB:-sga}"]
+      # Par TCP : pendant l'initialisation, le serveur temporaire n'écoute que sur socket Unix et
+      # répondrait « prêt » avant de s'éteindre (le seed se connecterait alors à un serveur arrêté).
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-sga} -d ${POSTGRES_DB:-sga}"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -90,10 +93,15 @@ services:
       neo4j:
         condition: service_healthy
     environment:
-      # Jetons émis par l'API elle-même (phase P3) : émetteur interne, clé publique servie localement.
+      # Jetons émis par l'API elle-même (ADR 0019) : clé privée RS256 montée comme secret Docker.
       SGA_OIDC_ISSUER: sga-api
       SGA_OIDC_AUDIENCE: sga
-      SGA_OIDC_JWKS_URL: http://127.0.0.1:8000/.well-known/jwks.json
+      SGA_JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_rs256
+      SGA_JWT_KID: ${SGA_JWT_KID:?SGA_JWT_KID manquant (voir .env.example)}
+      SGA_ENV: ${SGA_ENV:-prod}
+      SGA_DEMO_SELECTOR: ${SGA_DEMO_SELECTOR:-0}
+      SGA_RACINE: /depot  # policy/ est monté en lecture seule
+      SGA_AUTH_DSN: postgresql://sga_auth:${SGA_AUTH_PASSWORD:?SGA_AUTH_PASSWORD manquant (voir .env.example)}@postgres:5432/${POSTGRES_DB:-sga}
       # Ollama tourne sur l'hôte (GPU) ; PostgreSQL et Neo4j via le réseau Docker.
       OLLAMA_HOST: ${OLLAMA_HOST_FOR_DOCKER:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-coder:1.5b}
@@ -110,8 +118,16 @@ services:
     # 0.0.0.0 dans le conteneur (nécessaire au réseau Docker) ; publié seulement sur la boucle locale.
     command: ["uvicorn", "sga.main:app", "--host", "0.0.0.0", "--port", "8000"]
     mem_limit: 512m
+    secrets:
+      - jwt_rs256
+    volumes:
+      - ../policy:/depot/policy:ro
     ports:
       - "127.0.0.1:8000:8000"
+
+secrets:
+  jwt_rs256:
+    file: ../secrets/jwt-rs256.pem  # généré par `python -m sga.settings init`, hors Git
 
 volumes:
   pgdata:

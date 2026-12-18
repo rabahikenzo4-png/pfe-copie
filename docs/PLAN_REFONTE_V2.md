@@ -234,6 +234,14 @@ couverture de branches sur `sga.pdp`.
 de poste, de verrouillage, de login inconnu (même temps de réponse), et de sélecteur absent hors dev.
 100 % de couverture de branches sur `sga.auth`.
 
+**Réalisé en P3 :** voir l'ADR 0019 (partie « Mise en œuvre »). 100 % de branches sur les modules purs de `sga.auth`
+et sur `sga.iam.chargeur` et `sga.iam.cli` ; le magasin PostgreSQL est exercé par la **même suite de contrat** que le magasin
+en mémoire. Validé sur Docker : connexion, cookies, révocation immédiate, verrouillage, journal chaîné, démo absente en
+production, démarrage refusé si le sélecteur est demandé hors développement. *Écarts au plan :* le pool de connexions et la
+limite de débit sur `/ask` restent en P4 ; `/mes-acces` est reporté en P6 (il dépend du graphe et de la matrice servis par
+le compilateur) ; une révocation par AUD bloque le compte ; la correction du test de santé PostgreSQL est incluse (le `seed` pouvait se connecter
+à un serveur d'initialisation sur le point de s'éteindre).
+
 ---
 
 ### P4 — Anti-inférence et sécurité transactionnelle

@@ -62,9 +62,20 @@ En mode `SGA_ENV=dev` uniquement, `Secure` peut être omis sur `http://localhost
 | 2 | En-tête lisible, `alg = RS256`, `kid` connu | `401 jeton_invalide` |
 | 3 | Signature, `iss`, `aud`, `exp` | `401 jeton_invalide` ou `401 jeton_expire` |
 | 4 | Claims métier présents et bien formés | `401 claims_invalides` |
-| 5 | `iat >= iam.revocation.revoked_before` | `401 jeton_revoque` |
+| 5 | `iat` (secondes entières) **strictement supérieur** à la seconde de `revoked_before` | `401 jeton_revoque` |
 | 6 | Compte présent, `actif`, `valid_until` non dépassé (cache 30 s au plus) | `401 compte_inactif` ou `401 contrat_expire` |
 | 7 | `famille`, `poste`, `produit` du jeton égaux à ceux de `iam.utilisateurs` | `401 claims_perimes` |
 | — | Base ou clés injoignables | `503 authentification_indisponible` (échec fermé) |
 
 Les codes d'erreur ci-dessus sont ceux renvoyés dans le champ `erreur` (voir `api.md`).
+
+**Précisions d'implémentation (P3).**
+- Le contrôle 5 compare des secondes entières : un jeton émis **dans la même seconde** qu'une révocation est
+  refusé (échec fermé) ; la connexion suivante, une seconde plus tard, est acceptée.
+- La révocation n'est jamais mise en cache ; seul l'état du compte (contrôle 6) l'est, 30 secondes au plus.
+- Se déconnecter écrit une révocation (`motif = deconnexion`, `revoque_par = systeme`) : les jetons d'accès
+  déjà émis pour ce compte cessent de valoir, sur tous les appareils, jusqu'à leur renouvellement.
+- Une révocation décidée par un auditeur **bloque aussi le compte** (`actif = false`) : sans cela, le
+  mot de passe d'un compte compromis permettrait de se reconnecter aussitôt.
+- Les cookies expirent à l'instant d'expiration du jeton (`Max-Age` d'environ 15 minutes et 8 heures).
+- `valid_until` d'une date `AAAA-MM-JJ` du YAML vaut le premier instant de ce jour en UTC.

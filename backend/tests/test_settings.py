@@ -22,13 +22,29 @@ def test_variables_absentes_toutes_signalees():
     with pytest.raises(SettingsError) as exc:
         load_settings({})
     text = str(exc.value)
-    for var in ("SGA_APP_READER_DSN", "SGA_AUDIT_WRITER_DSN", "SGA_INFERENCE_DSN", "SGA_RAG_DSN",
-                "SGA_NEO4J_PASSWORD", "SGA_PSEUDO_HMAC_KEY"):
+    for var in (
+        "SGA_APP_READER_DSN",
+        "SGA_AUDIT_WRITER_DSN",
+        "SGA_INFERENCE_DSN",
+        "SGA_RAG_DSN",
+        "SGA_NEO4J_PASSWORD",
+        "SGA_PSEUDO_HMAC_KEY",
+    ):
         assert var in text
 
 
-@pytest.mark.parametrize("bad", ["change-me", "Change-me-1", "dev-salt", "<généré>", "court",
-                                 "change-me-too-and-long-enough-1234", "test-salt"])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "change-me",
+        "Change-me-1",
+        "dev-salt",
+        "<généré>",
+        "court",
+        "change-me-too-and-long-enough-1234",
+        "test-salt",
+    ],
+)
 def test_gabarits_et_secrets_courts_refuses(bad):
     env = valid_env() | {"SGA_NEO4J_PASSWORD": bad}
     with pytest.raises(SettingsError, match="SGA_NEO4J_PASSWORD"):
@@ -94,22 +110,47 @@ def test_l_api_refuse_de_demarrer_sans_secrets(monkeypatch):
     s.get_settings.cache_clear()
 
 
-def test_l_api_demarre_avec_des_secrets_valides(monkeypatch):
+def test_l_api_demarre_avec_des_secrets_valides(monkeypatch, tmp_path):
+    from sga.auth.cles import generer_cle_privee
+    from sga.auth.wiring import get_cles, get_matrice
     from sga.main import app
 
+    cle = tmp_path / "jwt.pem"
+    generer_cle_privee(cle, bits=2048)
     s.get_settings.cache_clear()
-    for var, value in generate_env().items():
+    get_cles.cache_clear()
+    get_matrice.cache_clear()
+    for var, value in generate_env(str(cle)).items():
         monkeypatch.setenv(var, value)
     with TestClient(app) as client:
         assert client.get("/health").json() == {"status": "ok"}
     s.get_settings.cache_clear()
+    get_cles.cache_clear()
+
+
+def test_l_api_refuse_de_demarrer_sans_cle_de_signature(monkeypatch, tmp_path):
+    from sga.auth.cles import ClesError
+    from sga.auth.wiring import get_cles
+    from sga.main import app
+
+    s.get_settings.cache_clear()
+    get_cles.cache_clear()
+    for var, value in generate_env(str(tmp_path / "absente.pem")).items():
+        monkeypatch.setenv(var, value)
+    with pytest.raises(ClesError, match="clé privée illisible"), TestClient(app):
+        pass
+    s.get_settings.cache_clear()
+    get_cles.cache_clear()
 
 
 def test_init_ecrit_un_env_valide_et_n_ecrase_jamais(tmp_path, capsys):
     target = tmp_path / ".env"
     assert s.main(["init", str(target)]) == 0
-    values = dict(line.split("=", 1) for line in target.read_text("utf-8").splitlines()
-                  if line and not line.startswith("#"))
+    values = dict(
+        line.split("=", 1)
+        for line in target.read_text("utf-8").splitlines()
+        if line and not line.startswith("#")
+    )
     load_settings(values)
     before = target.read_text("utf-8")
     assert s.main(["init", str(target)]) == 1 and target.read_text("utf-8") == before
@@ -130,8 +171,112 @@ def test_cli_check_et_usage(monkeypatch, capsys):
     assert s.main(["check"]) == 0
     assert s.main([]) == 2
 
+
 def test_dsn_generes_en_ipv4_explicite():
     # Docker ne publie que sur 127.0.0.1 ; "localhost" peut viser ::1 sous Windows et bloquer.
     for var, dsn in generate_env().items():
         if var.endswith("_DSN"):
             assert "@127.0.0.1:5432/" in dsn, var
+
+
+# --- Authentification interne (P3) -----------------------------------------------------------
+def test_variables_d_authentification_generees():
+    env = generate_env("/chemin/cle.pem")
+    assert env["SGA_JWT_PRIVATE_KEY_FILE"] == "/chemin/cle.pem"
+    assert len(env["SGA_JWT_KID"]) == 16 and (env["SGA_ENV"], env["SGA_DEMO_SELECTOR"]) == (
+        "dev",
+        "1",
+    )
+    assert env["SGA_AUTH_DSN"].startswith("postgresql://sga_auth:") and "SGA_AUTH_PASSWORD" in env
+
+
+def test_les_reglages_d_authentification_sont_lus():
+    reglages = load_settings(generate_env("/k.pem"))
+    assert (reglages.jwt_private_key_file, reglages.env) == ("/k.pem", "dev")
+    assert reglages.demo_selector and reglages.mode_demo
+    assert reglages.jwt_previous_kid is None and reglages.jwt_previous_public_key_file is None
+
+
+def test_sans_sga_env_l_environnement_est_prod_et_la_demo_est_fermee():
+    env = {k: v for k, v in generate_env().items() if k not in ("SGA_ENV", "SGA_DEMO_SELECTOR")}
+    reglages = load_settings(env)
+    assert reglages.env == "prod" and not reglages.demo_selector and not reglages.mode_demo
+
+
+@pytest.mark.parametrize("environnement", ["prod", "test", "staging"])
+def test_le_selecteur_de_profils_exige_le_mode_dev(environnement):
+    env = generate_env() | {"SGA_ENV": environnement, "SGA_DEMO_SELECTOR": "1"}
+    with pytest.raises(SettingsError, match="SGA_DEMO_SELECTOR"):
+        load_settings(env)
+
+
+def test_le_selecteur_desactive_est_permis_partout():
+    for environnement in ("dev", "test", "prod"):
+        env = generate_env() | {"SGA_ENV": environnement, "SGA_DEMO_SELECTOR": "0"}
+        assert not load_settings(env).mode_demo
+
+
+def test_valeurs_incorrectes_de_l_environnement_et_du_selecteur():
+    with pytest.raises(SettingsError, match="SGA_ENV"):
+        load_settings(generate_env() | {"SGA_ENV": "staging"})
+    with pytest.raises(SettingsError, match="0 ou 1"):
+        load_settings(generate_env() | {"SGA_DEMO_SELECTOR": "oui"})
+
+
+@pytest.mark.parametrize("kid", ["", "court", "a" * 65, "contient un espace"])
+def test_kid_invalide(kid):
+    with pytest.raises(SettingsError, match="SGA_JWT_KID"):
+        load_settings(generate_env() | {"SGA_JWT_KID": kid})
+
+
+def test_cle_privee_obligatoire():
+    env = {k: v for k, v in generate_env().items() if k != "SGA_JWT_PRIVATE_KEY_FILE"}
+    with pytest.raises(SettingsError, match="SGA_JWT_PRIVATE_KEY_FILE est absent"):
+        load_settings(env)
+
+
+def test_rotation_de_cle_les_deux_variables_vont_ensemble():
+    avec_fichier = generate_env() | {"SGA_JWT_PREVIOUS_PUBLIC_KEY_FILE": "/ancienne.pub"}
+    with pytest.raises(SettingsError, match="vont ensemble"):
+        load_settings(avec_fichier)
+    avec_kid = generate_env() | {"SGA_JWT_PREVIOUS_KID": "ancien-kid-1"}
+    with pytest.raises(SettingsError, match="vont ensemble"):
+        load_settings(avec_kid)
+    complet = generate_env() | {
+        "SGA_JWT_PREVIOUS_PUBLIC_KEY_FILE": "/ancienne.pub",
+        "SGA_JWT_PREVIOUS_KID": "ancien-kid-1",
+    }
+    reglages = load_settings(complet)
+    assert (reglages.jwt_previous_public_key_file, reglages.jwt_previous_kid) == (
+        "/ancienne.pub", "ancien-kid-1"
+    )  # fmt: skip
+
+
+def test_require_dsn():
+    bon = "postgresql://sga_auth:Zq8_fT0wLm3-VxNc7b1Y@h/sga"
+    assert s.require_dsn("SGA_AUTH_DSN", {"SGA_AUTH_DSN": bon}) == bon
+    with pytest.raises(SettingsError, match="SGA_AUTH_DSN est absent"):
+        s.require_dsn("SGA_AUTH_DSN", {})
+    with pytest.raises(SettingsError, match="gabarit"):
+        s.require_dsn("SGA_AUTH_DSN", {"SGA_AUTH_DSN": "postgresql://sga_auth:change-me@h/sga"})
+
+
+def test_require_dsn_lit_l_environnement(monkeypatch):
+    bon = "postgresql://sga_auth:Zq8_fT0wLm3-VxNc7b1Y@h/sga"
+    monkeypatch.setenv("SGA_AUTH_DSN", bon)
+    assert s.require_dsn("SGA_AUTH_DSN") == bon
+
+
+def test_init_genere_la_cle_de_signature_a_cote_du_env_et_la_conserve(tmp_path, capsys):
+    cible = tmp_path / ".env"
+    assert s.main(["init", str(cible)]) == 0
+    cle = tmp_path / "secrets" / "jwt-rs256.pem"
+    assert b"BEGIN PRIVATE KEY" in cle.read_bytes()
+    valeurs = dict(
+        ligne.split("=", 1) for ligne in cible.read_text("utf-8").splitlines() if "=" in ligne
+    )
+    assert valeurs["SGA_JWT_PRIVATE_KEY_FILE"] == str(cle.resolve())
+    contenu = cle.read_bytes()
+    cible.unlink()  # .env perdu : une nouvelle configuration réutilise la clé existante
+    assert s.main(["init", str(cible)]) == 0
+    assert cle.read_bytes() == contenu and "conservée" in capsys.readouterr().out

@@ -1,12 +1,23 @@
-"""Application FastAPI : santé, identité vérifiée et Copilot (`POST /ask`)."""
+"""Application FastAPI : santé, authentification interne, comptes (AUD) et Copilot (`POST /ask`).
 
-from collections.abc import AsyncIterator
+Refonte v2 : `creer_app` assemble l'application. Les routes des profils de démonstration n'y sont
+ajoutées que si `demo` est vrai, c'est-à-dire seulement quand `SGA_ENV=dev` et `SGA_DEMO_SELECTOR=1`
+(`mode_demo`). Ailleurs elles n'existent pas : 404, pas seulement masquées.
+`/me` et `/ask` restent sur l'ancien pipeline (rôle, direction, MLS) jusqu'à la phase P6.
+"""
+
+import os
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field
 
+from sga.auth.erreurs import ErreurApi, gerer_erreur_api, gerer_validation
+from sga.auth.routes import aud, auth, socle
+from sga.auth.routes import demo as routes_demo
 from sga.iam.models import Identity
 from sga.pep.entry import current_identity
 from sga.pep.pipeline import MAX_QUESTION, CopilotPipeline
@@ -14,26 +25,35 @@ from sga.pep.wiring import get_pipeline
 from sga.settings import get_settings
 
 
+def mode_demo(env: Mapping[str, str]) -> bool:
+    """Sélecteur de profils : développement uniquement (mêmes règles que `Settings.mode_demo`)."""
+    return env.get("SGA_ENV") == "dev" and env.get("SGA_DEMO_SELECTOR") == "1"
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Refuse de démarrer (SettingsError) si un secret manque ou est un gabarit (D3)."""
-    get_settings()
+    """Refuse de démarrer si la configuration, la clé de signature ou la matrice est invalide."""
+    from sga.auth.wiring import get_cles, get_matrice
+
+    get_settings()  # SettingsError : secret manquant ou gabarit (D3), démo hors dev…
+    get_cles()  # ClesError : clé absente, illisible ou trop faible
+    get_matrice()  # MatriceError : invariant dur violé
     yield
-
-
-app = FastAPI(title="Copilot Business SGA", lifespan=lifespan)
 
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=MAX_QUESTION)
 
 
-@app.get("/health")
+copilot = APIRouter(tags=["copilot (ancien pipeline)"])
+
+
+@copilot.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/me")
+@copilot.get("/me")
 def me(identity: Annotated[Identity, Depends(current_identity)]) -> dict[str, str | None]:
     return {
         "sub": identity.sub,
@@ -45,7 +65,7 @@ def me(identity: Annotated[Identity, Depends(current_identity)]) -> dict[str, st
     }
 
 
-@app.post("/ask")
+@copilot.post("/ask")
 def ask(
     body: AskRequest,
     identity: Annotated[Identity, Depends(current_identity)],
@@ -54,3 +74,16 @@ def ask(
     """Seul point d'entrée du Copilot : l'identité vient du jeton, jamais du corps de requête."""
     return pipeline.ask(identity, body.question).to_dict()
 
+
+def creer_app(*, demo: bool = False) -> FastAPI:
+    app = FastAPI(title="Copilot Business SGA", lifespan=lifespan)
+    app.add_exception_handler(ErreurApi, gerer_erreur_api)  # type: ignore[arg-type]
+    app.add_exception_handler(RequestValidationError, gerer_validation)  # type: ignore[arg-type]
+    for routeur in (copilot, auth, socle, aud):
+        app.include_router(routeur)
+    if demo:
+        app.include_router(routes_demo)
+    return app
+
+
+app = creer_app(demo=mode_demo(os.environ))

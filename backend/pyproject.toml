@@ -4,6 +4,7 @@ version = "0.0.0"
 description = "Copilot Business sécurisé (Zero-Trust) - PFE Société Générale Algérie"
 requires-python = ">=3.11"
 dependencies = [
+    "argon2-cffi>=23",
     "fastapi>=0.165.0",
     "httpx>=0.29.0",
     "jsonschema>=4.23",
@@ -36,7 +37,11 @@ packages = ["src/sga"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = """-ra --strict-markers --cov=sga.pdp --cov=sga.tools.sql_guard \
---cov=sga.tools.inference --cov=sga.tools.chart --cov=sga.tools.rag --cov-branch \
+--cov=sga.tools.inference --cov=sga.tools.chart --cov=sga.tools.rag \
+--cov=sga.auth.cles --cov=sga.auth.motdepasse --cov=sga.auth.limite --cov=sga.auth.erreurs \
+--cov=sga.auth.modele --cov=sga.auth.stockage --cov=sga.auth.jetons --cov=sga.auth.service \
+--cov=sga.auth.controle --cov=sga.auth.comptes --cov=sga.auth.routes --cov=sga.auth.cookies \
+--cov=sga.iam.chargeur --cov=sga.iam.cli --cov-branch \
 --cov-report=term-missing:skip-covered --cov-fail-under=100"""
 markers = [
     "integration: nécessite PostgreSQL (variable SGA_TEST_DSN, sinon ignoré)",

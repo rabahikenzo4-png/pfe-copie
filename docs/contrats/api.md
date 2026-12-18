@@ -14,6 +14,9 @@
   {"erreur": "code_court", "detail": "Phrase lisible par l'utilisateur."}
   ```
 
+- `422 requete_invalide` : le `detail` nomme les champs fautifs, **jamais leur valeur** (un mot de passe mal formé
+  ne doit pas revenir dans la réponse).
+- Un refus du PDP renvoie `{"erreur": "acces_refuse", "detail": "...", "motif": ["famille" | "ucon" | "sod_violation"]}`.
 - Codes transverses : `401` (authentification), `403 acces_refuse` (décision du PDP, avec `motif`),
   `422 requete_invalide`, `429 trop_de_requetes`, `503 <composant>_indisponible`.
 - Toute route qui lit ou exporte des données écrit dans le journal d'audit chaîné.
@@ -22,7 +25,7 @@
 
 | Méthode et route | Corps | Réponse | Remarques |
 |---|---|---|---|
-| `POST /auth/connexion` | `{"login", "mot_de_passe"}` | `204` et cookies | Même `401 identifiants_invalides` pour un login inconnu, un mauvais mot de passe ou un compte verrouillé. `429` au-delà de la limite par IP |
+| `POST /auth/connexion` | `{"login", "mot_de_passe"}` | `204` et cookies | Même `401 identifiants_invalides` pour un login inconnu, un mauvais mot de passe, un compte verrouillé, désactivé ou expiré (la raison réelle n'est que dans le journal d'audit). Login insensible à la casse. `429` au-delà de 10 tentatives par minute et par adresse |
 | `POST /auth/rafraichir` | — (cookie `sga_session`) | `204` et nouveaux cookies | Refusé si le compte est révoqué ou inactif |
 | `POST /auth/deconnexion` | — | `204` | Supprime la session et inscrit une révocation |
 | `GET /.well-known/jwks.json` | — | JWKS | Public |
@@ -35,9 +38,9 @@
 |---|---|
 | `GET /health` | `{"status": "ok"}` |
 | `GET /moi` | `{"sub", "login", "nom", "prenom", "famille", "poste", "produit", "valid_until"}` |
-| `GET /mes-acces` | `{"famille", "habilitation", "groupes": [{"groupe", "mode", "export", "portee", "explication"}]}` |
-| `GET /etat-llm` | `{"mode": "mock" \| "local" \| "remote", "disponible": bool}` |
-| `GET /mes-questions` | Historique et favoris de l'utilisateur |
+| `GET /mes-acces` *(phase P6)* | `{"famille", "habilitation", "groupes": [{"groupe", "mode", "export", "portee", "explication"}]}` |
+| `GET /etat-llm` *(phase P5)* | `{"mode": "mock" \| "local" \| "remote", "disponible": bool}` |
+| `GET /mes-questions` *(phase P6)* | Historique et favoris de l'utilisateur |
 
 ## 4. Copilot (P6)
 
@@ -92,8 +95,8 @@ Réponse `200` :
 | `GET /aud/alertes-inference` | Alertes d'attaque par différence |
 | `GET /aud/exports` | Exports de ciblage à contrôler |
 | `GET /aud/comptes` | Comptes : poste, famille, statut, dernière connexion, échéance |
-| `POST /aud/comptes/{sub}/revocation` | `{"motif"}` ; refusé sur son propre compte (SoD S1) |
-| `GET /aud/revues/{campagne}` | État de la revue des accès |
+| `POST /aud/comptes/{sub}/revocation` | `{"motif"}` (3 à 200 caractères) ; refusé sur son propre compte (SoD S1) ; invalide les jetons, ferme les sessions **et bloque le compte** ; réponse `{"sub", "revoque_le"}` |
+| `GET /aud/revues/{campagne}` | État de la revue des accès ; `campagne` au format `AAAA-T1` à `AAAA-T4` |
 | `POST /aud/revues/{campagne}/{sub}` | `{"decision": "confirme" \| "a_revoquer", "commentaire"}` ; refusé sur soi-même |
 | `GET /aud/optimiseur/front` | Front de Pareto de la dernière exécution |
 | `POST /aud/optimiseur/choix` | Choix d'une matrice : produit une proposition de `matrice.yaml` (fusion par une autre personne, SoD S3) |
