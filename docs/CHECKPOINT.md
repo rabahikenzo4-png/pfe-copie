@@ -1,0 +1,181 @@
+# CHECKPOINT : reprise de la refonte à partir de P4
+
+> **Écrit le 2026-12-18**, à la fin de la phase P3. À lire en premier dans une nouvelle session, avec
+> `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
+> Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
+> et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
+
+## 1. État en un coup d'œil
+
+| Phase | Contenu | État | Commit |
+|---|---|---|---|
+| Avant refonte | Phases 0 à 8 du cahier, correctifs de l'étape 0 | instantané | `f928b48` |
+| **P0** | Suppression de midPoint, Keycloak, parcours RH ; contrats figés ; socle Docker | fait | `f9ace01` |
+| **P1** | Catalogue, schémas `ref`/`core`, générateur au format long, vue `copilot.client_360` | fait | `4b814a3` |
+| **P2** | Matrice d'accès, PDP par famille (`sga.pdp.acces`), SoD, preuves Z3 | fait | `046b322` |
+| **P3** | Authentification interne, comptes `iam.*`, chargeur, API AUD | fait | `aae1354` |
+| P4 | Anti-inférence transactionnelle, pool de connexions, limite sur `/ask` | **à faire (prochaine)** | |
+| P5 | Client LLM mock/local/remote, embeddings | à faire (indépendante de P4) | |
+| P6 | Couche sémantique et nouveau pipeline | à faire (chemin critique) | |
+| P7 | Optimiseur NSGA-II de la matrice | à faire | |
+| P8 | RAG recâblé | à faire | |
+| P9 | Frontend par famille | à faire | |
+| P10 | Mesures et rapport | à faire | |
+
+- **Dépôt** : `C:\Users\amelr\OneDrive\Desktop\projet\pfe-copie`. Branche `main` = P3 incluse (avance rapide).
+  Les branches `refonte/p0-...` à `refonte/p3-...` existent encore (supprimables).
+  **Rien n'a été poussé sur GitHub** (`origin` = `rabahikenzo4-png/pfe-copie`). Ne pousser que sur demande explicite.
+- **Identité Git locale** au dépôt : `rabahikenzo4-png` et son e-mail `noreply` GitHub. Commit racine sans passé :
+  l'ancien historique n'existe pas.
+- **Documents de décision** (copie en dehors du dépôt dans `..\projet\`, la copie du dépôt fait foi) :
+  `docs/RAPPORT_EXPERT_REFONTE_2.md` (décisions, v2), `docs/PLAN_REFONTE_V2.md` (phases et dépendances),
+  `docs/contrats/` (formats figés), `docs/adr/` (0012 à 0021).
+- **Dernière vérification** : 1640 tests passent avec PostgreSQL et Neo4j (1512 sans base, 151 ignorés),
+  couverture de branches 100 % sur les modules du portail, `lint-imports` (3 contrats) et `ruff` verts.
+
+## 2. Ce que la refonte a changé (à ne pas redécouvrir)
+
+1. **Abandon de l'objectif 3 du cahier** (NLP vers IGA, midPoint, Keycloak) : validé. Plus de famille ADM.
+2. **5 familles** : DIR, MKT, PRD, DAT, AUD. Un compte = un poste = une famille. Le produit (PRD) vient du poste.
+3. **Coexistence ancien / nouveau** (principe constant) : chaque phase construit le nouveau **à côté** de l'ancien,
+   et **P6 bascule** le pipeline puis supprime l'ancien. Donc, encore en place et à supprimer en P6 :
+   - schéma public `dim_clients`, `fact_flux_mensuels`, `v_clients_39_vars`, `ref_colonnes`, `client_index`
+     (scripts `01` à `08`, hors `09` à `12`) ;
+   - ancien PDP par rôle (`sga/pdp/{engine,model,policy,visibility,z3_engine}.py`), `sga.iam.models` (`Role`, `Mls`, `Identity`),
+     `sga.iam.jwt.JwtVerifier._identity`, `pep/entry.current_identity`, routes `/me` et `/ask` ;
+   - `pep/{pipeline,gateway,wiring}.py`, `tools/{sql_guard,needs,executor,inference,inference_pg,rag*}.py`, `llm/{sqlgen,intent,glossary}.py`,
+     `optimizer/*`, `graph/{seed,catalog,history,inference_store}.py`, `infra/neo4j/seed/seed.cypher`.
+   - Le critère « plus aucune référence aux 39 variables » est donc **reporté à la fin de P6**.
+4. **Le LLM n'écrira plus de SQL** (P6) : il produit un JSON (`semantic/requete.schema.json`), le code compile le SQL.
+5. **Développement sur le portable** (i7-1065G7, 12 Go, MX110 inutilisable), **LLM sur la station du binôme** (RTX 5070) via Tailscale
+   (P5, P10). Les embeddings restent sur le CPU du portable.
+
+## 3. Reprendre : démarrage de l'environnement
+
+### Outils (Windows, PowerShell ou Git Bash)
+- `uv` pour Python (backend). `Docker Desktop` (à lancer : `C:\Program Files\Docker\Docker\Docker Desktop.exe`, attendre `docker info`).
+- `.wslconfig` recommandé (non créé par Claude) : `memory=5GB`, `processors=4`, `swap=2GB`, puis `wsl --shutdown`.
+
+### Pièges déjà rencontrés (gagnez du temps)
+- **OneDrive verrouille `backend/.venv`** : `uv sync` échoue parfois (`Access is denied`). Relancer, ou utiliser `uv run --no-sync ...`.
+- **`localhost` bloque sous Windows** (IPv6 `::1`, non publié par Docker) : toujours `127.0.0.1` dans les DSN.
+- **Fins de ligne** : `.sh` et `.sql` doivent rester en **LF** (`.gitattributes`), sinon l'initialisation PostgreSQL échoue
+  (`required file not found`). Le shell Windows réécrit en CRLF à l'édition : vérifier avec `file`.
+- **Projet Docker Compose nommé `sga-v2`** (`-p sga-v2`), volumes neufs. Les anciens volumes `infra_*` datent de novembre et gardent d'anciens mots de passe.
+- **PyJWT vérifie `iat` et `exp` sur l'heure réelle** : dans les tests, l'horloge simulée doit rester dans le passé (voir `tests/auth/conftest.py`).
+- **Pas de backslash dans une expression de f-string** (le projet vise Python 3.11).
+- **FastAPI récent** : `app.routes` ne liste pas les routes incluses ; utiliser `app.openapi()["paths"]`.
+- **Un test qui recharge `sga.main` (`importlib.reload`) casse les autres tests** : ne pas le faire.
+- La console Windows déforme les accents : c'est l'affichage, pas les fichiers.
+
+### Lancer la pile
+```powershell
+cd backend
+uv run --no-sync python -m sga.settings init        # écrit ..\.env et ..\secrets\jwt-rs256.pem (refuse d'écraser)
+cd ..\infra
+docker compose -p sga-v2 --env-file ..\.env --profile light up -d --build
+```
+Services : PostgreSQL, Neo4j, API (port 8000), plus `seed` (charge 50 000 clients, ancien et nouveau schéma) et `graph-seed`
+qui se terminent seuls. Premiers comptes, avec `SGA_AUTH_DSN` et `SGA_AUDIT_WRITER_DSN` dans l'environnement du shell
+(valeurs de `.env`, hôte `127.0.0.1`) :
+```powershell
+cd backend
+uv run --no-sync python -m sga.iam charger
+"Un-mot-de-passe-de-demo-solide!" | uv run --no-sync python -m sga.iam mot-de-passe s.haddad --depuis-stdin
+```
+Comptes (tous fictifs) : `policy/utilisateurs.yaml`. En `SGA_ENV=dev` (valeur du `.env` généré), `/auth/demo/profils` ouvre une session sans mot de passe.
+Arrêter : `docker compose -p sga-v2 --env-file ..\.env --profile light stop`. Repartir de zéro : `down -v`.
+
+### Lancer les tests
+```powershell
+cd backend
+uv run --no-sync pytest -q                     # sans base : environ 2 min 30, 1512 réussis, 151 ignorés
+uv run --no-sync lint-imports ; uv run --no-sync ruff check .
+```
+Avec PostgreSQL et Neo4j (pile lancée), en bash :
+```bash
+PGPW=$(grep '^POSTGRES_PASSWORD=' ../.env | cut -d= -f2-); NEOPW=$(grep '^SGA_NEO4J_PASSWORD=' ../.env | cut -d= -f2-)
+SGA_TEST_DSN="postgresql://sga:${PGPW}@127.0.0.1:5432/postgres" SGA_TEST_NEO4J_URI=bolt://127.0.0.1:7687 \
+SGA_NEO4J_PASSWORD="$NEOPW" uv run --no-sync pytest -q       # environ 4 min, 1640 réussis
+```
+`pytest` impose **100 % de branches** sur `sga.pdp`, `sga.tools.sql_guard|inference|chart|rag`, les modules purs de `sga.auth`,
+`sga.iam.chargeur` et `sga.iam.cli` (liste dans `backend/pyproject.toml`, `addopts`). Un fichier PostgreSQL ou de câblage
+n'y figure pas : il est couvert par la suite d'intégration. **Tout nouveau module pur doit être ajouté à cette liste.**
+
+## 4. Règles de travail suivies (à continuer)
+
+- **Une branche par phase** : `refonte/pN-nom`, créée depuis `main`. Fin de phase : tests, `lint-imports`, `ruff` verts, ADR et plan à jour,
+  **un commit**, puis **demander l'accord avant de fusionner** (avance rapide dans `main`). Ne pas pousser.
+- **Contrats figés** (`docs/contrats/README.md`) : modifier un schéma impose de mettre à jour schéma, exemple et `tests/test_contrats.py`
+  dans le même commit. Contrats actuels : catalogue, matrice (+ `plafond_export`), comptes, jeton, requête sémantique, routes d'API.
+- **Fail-closed partout** : une information inconnue refuse. Les paramètres de sûreté n'ont pas de valeur par défaut permissive.
+- **Le LLM ne décide jamais** : aucun import LLM dans `sga.pdp` (test AST et import-linter).
+- **Aucun secret par défaut** ; `.env` et `secrets/` hors Git ; mots de passe jamais dans un fichier ni en argument.
+- **Honnêteté des tests** : ne pas écrire de test qui ne peut pas échouer (une preuve Z3 vide a déjà été corrigée en P2).
+- Les commits se terminent par `Co-Authored-By: Claude <modèle> <noreply@anthropic.com>`.
+- L'utilisateur parle **français** ; il veut les **écarts au plan** et les **limites** dits explicitement, et décide avant toute fusion.
+
+## 5. Par où reprendre : P4 (anti-inférence transactionnelle)
+
+Lire `docs/PLAN_REFONTE_V2.md`, section P4, et l'ADR 0016. Points précis :
+
+- **Déjà fait en P3** : la révocation vit dans `iam.revocation` (Neo4j n'en porte plus). Le plan parle encore de « supprimer le stockage de
+  la révocation dans Neo4j » : c'est acquis, `graph/identity_store.py` n'existe plus.
+- **À faire** : schéma `securite` (`groupe_publie`, index `(sub, publie_le)`, `client_index` **sur `core.client`**) ; vérification et enregistrement
+  dans **une seule transaction** avec `pg_advisory_xact_lock(hashtext(sub))` (défaut D5, course entre `check` et `release`) ; purge à 90 jours ;
+  pool `psycopg_pool` (défaut P2, remplace « une connexion par opération » de `StockagePg`, du journal d'audit et des autres magasins) ;
+  limite de débit par `sub` sur `/ask` (10 par minute, défaut D8) et file d'attente LLM bornée ; nouveau rôle PostgreSQL pour `sga_inference`.
+- **Principe de coexistence** : construire le nouveau détecteur **à côté** de `tools/inference.py` (bitsets, logique pure conservable),
+  sans toucher au pipeline actuel (`pep/pipeline.py`, 426 lignes) ; P6 le branchera. Le détecteur lit aujourd'hui les groupes dans l'ancienne
+  vue `v_clients_39_vars` via `tools/inference_pg.py` (rôle `sga_inference`) et l'historique dans Neo4j
+  (`graph/inference_store.py`, `GraphReleaseHistory`). Réutiliser l'algorithme (`0 < |A Δ B| < 15` refusé), changer le stockage.
+- **Critère de fin** : test de concurrence (deux requêtes simultanées formant une attaque par différence : une seule passe) et test de limite de débit.
+  100 % de branches sur le nouveau module pur ; suite d'intégration PostgreSQL pour le magasin.
+- **Rôle du module d'authentification à réutiliser** : `sga.auth.stockage_pg` (modèle de magasin PostgreSQL, traduction des `CHECK` en `ValueError`),
+  la suite de contrat `tests/integration/test_stockage_contrat.py` (même suite pour mémoire et PostgreSQL : à reproduire pour l'historique),
+  et `sga.auth.limite.LimiteDebit` (limite en mémoire à étendre ou à remplacer).
+
+## 6. Les phases suivantes (résumé, détail dans le plan)
+
+- **P5 — Client LLM** (indépendante, 3 jours) : `MockLlmClient` (fixtures `backend/tests/fixtures/llm/*.json`), `OllamaClient` avec `OLLAMA_BASE_URL`
+  (remplace `OLLAMA_HOST`) et délais séparés (5 s de connexion), `LLM_MODE` (mock, local, remote), refus de démarrer en `mock` hors dev et test,
+  `EMBED_MODE`, `embed_model` stocké avec chaque vecteur, mode LLM écrit dans l'audit. `llm/client.py` définit déjà un `Protocol LlmClient`.
+  **Prérequis à vérifier avec le binôme** (jamais confirmé) : Ollama et pilote à jour sur la station, `tailscale serve` du port 11434,
+  machine partagée (*Share*), ACL, `OLLAMA_MAX_LOADED_MODELS=1` (voir rapport v2, partie 15.3).
+- **P6 — Couche sémantique et pipeline** (chemin critique, 2 semaines) : dépend de P1, P2, P5 (et P3, P4 pour l'intégration finale).
+  `semantic/modele.yaml` (**le fichier n'existe pas encore**), graphe Neo4j généré (`python -m sga.graph seed` à réécrire), validation du JSON,
+  compilateur SQL (jointures par `shortestPath`, `COUNT(DISTINCT id_client)`, `HAVING >= 15`), `sql_guard` étendu, `pipeline.ask` découpé en
+  étapes, benchmark de 50 questions réécrit (sert aussi de fixtures au mode `mock`). **Basculer** `/ask` sur `current_principal` et `sga.pdp.acces.Moteur`,
+  puis supprimer l'ancien (liste en section 2). Ajouter `/mes-acces`. Point d'attention : `sga_app_reader` lit la vue avec les quasi-identifiants exacts
+  (ADR 0014) ; une vue par famille est possible si on veut une défense au niveau de la base.
+- **P7 — Optimiseur** : dépend de P2 et de `modele.yaml` (P6.1). Utiliser `sga.pdp.acces.matrice.verifier_matrice` et
+  `z3_preuves.prouver_invariants` pour écarter les matrices candidates (déjà écrits pour cela). Corpus de 20 à 30 questions par famille à rédiger avec l'encadrante.
+- **P8 — RAG** : corpus synthétique de 30 à 40 documents étiquetés par famille et rang (rédaction possible dès maintenant, indépendante), RLS sur `familles`,
+  recherche hybride, embeddings `nomic-embed-text` sur CPU.
+- **P9 — Frontend** (`frontend/`, rien d'écrit) : Next.js 14 ; socle (connexion, sélecteur de démo) possible dès maintenant sur `docs/contrats/api.md`.
+  Ordre : DIR, MKT, AUD, PRD, DAT. Cookies `HttpOnly`, jamais de `localStorage`. Les routes AUD de comptes et de revue existent déjà (P3).
+- **P10 — Mesures** : benchmark des modèles sur la station via Tailscale, temps réseau mesuré à part, versions du pilote et d'Ollama notées.
+
+## 7. Questions encore ouvertes pour l'encadrante
+
+Réglées : 1 (abandon de l'objectif 3), 3, 4, 5 (dictionnaire des données). **Ouvertes** (rapport v2, partie 14) :
+2 (regroupement en 5 familles), **6** (liste nominative pour le chef de produit : supposé non), **7** (contenu de l'export MKT, plafond 5000, double validation S2),
+**8** (NSGA-II hors ligne au lieu de la sélection en 2 s : écart au cahier), **9** (Z3 à l'exécution ou seulement en CI : choix actuel, CI seulement),
+**10** (région commerciale), **11** (démonstration avec le LLM distant), **12** (un ciblage MKT peut-il filtrer sur une colonne « agrégat seul » ?
+la matrice actuelle dit non, ce qui bloque l'exemple « non-détenteurs d'épargne » du rapport ; l'autoriser demande `export: true` sur `PRODUITS` pour MKT).
+
+## 8. Limites connues et dettes assumées
+
+- Authentification : limite de débit par IP en mémoire d'un seul processus ; une connexion PostgreSQL par opération (P4) ; pas de détection de rejeu
+  d'un jeton de rafraîchissement ; pas de changement de mot de passe en libre-service ; une révocation par AUD **bloque** le compte
+  (seule `python -m sga.iam reactiver` le rouvre).
+- PDP : le contexte « heure et canal » du rapport n'est pas implémenté (aucun besoin défini) ; la SoD S3 (choisir et fusionner une matrice) et S4 (créer un compte)
+  sont des règles de revue de code, pas du code ; `GENERALISE` n'abaisse pas le rang MLS.
+- Données : 12 mois de flux en base, 3 exposés au Copilot (le dictionnaire n'en décrit que 3) ; `top_client_actif` et `top_csm` sont fournis par la source
+  (aucune règle de calcul connue) ; la wilaya du client diffère de celle de l'agence pour environ 10 % des clients (jeu fictif).
+- Le montage Docker du `seed` charge **les deux schémas** (ancien et nouveau) jusqu'à P6.
+
+## 9. Mémoire de l'assistant
+
+La mémoire de projet de l'assistant (`C:\Users\amelr\.claude\projects\C--Users-amelr-OneDrive-Desktop-projet\memory\`) contient un résumé à jour de ces décisions,
+mais **ce fichier et le dépôt font foi**. En cas de doute : `git log`, `docs/PLAN_REFONTE_V2.md`, puis la suite de tests.

@@ -17,6 +17,9 @@ Référence : `cahier_des_charges_et_architecture_technique_pfe_sga.md`, **tel q
    (`uv run python -m sga.settings init`). Pseudonyme du radical = HMAC-SHA256 (`SGA_PSEUDO_HMAC_KEY`).
 7. **MIN/MAX interdits sur les colonnes « agrégat seul »** (`extremum_not_allowed`).
 
+## Reprise d'une session : lire d'abord `docs/CHECKPOINT.md`
+Il donne l'état réel (P0 à P3 faites, **reprise à P4**), l'environnement, les pièges, les règles suivies et les questions ouvertes.
+
 ## Méthode de travail
 - **Refonte v2 en cours (2026-12-18)** : suivre `docs/PLAN_REFONTE_V2.md` (phases P0 à P10, dépendances partie 4)
   et `docs/RAPPORT_EXPERT_REFONTE_2.md` (décisions). La v1 (`docs/RAPPORT_EXPERT_REFONTE.md`) est remplacée.
