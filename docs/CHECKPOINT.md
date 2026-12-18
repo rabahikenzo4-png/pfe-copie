@@ -1,9 +1,67 @@
-# CHECKPOINT : reprise de la refonte à partir de P6
+# CHECKPOINT : reprise de la refonte au milieu de P6 (P6.2)
 
-> **Écrit le 2026-12-18**, à la fin de la phase P5. À lire en premier dans une nouvelle session, avec
+> **Écrit le 2026-12-18**, pendant la phase P6 (P6.1 commitée, P6.2 et P6.3 en cours). **Lire d'abord la section 0.** À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
+
+## 0. P6 en cours : où on en est et comment reprendre
+
+### Décisions prises avec l'utilisateur (2026-12-18), à ne pas rediscuter
+1. **Le compilateur lit les tables `core.*` et `ref.*` avec de vraies jointures** (option B), pas la vue `copilot.client_360`.
+   Neo4j fournit les chemins (`shortestPath` sur `JOINT_AVEC`). Conséquence à faire en P6.4 : donner à `sga_app_reader` **et**
+   à `sga_inference` le `SELECT` sur `core.client`, `core.client_produit`, `core.client_score`, `core.mouvement_mensuel` et `ref.*`
+   (**jamais** `core.client_identite`, le radical), et modifier l'ADR 0014. La vue `client_360` reste pour les tableaux de bord de P9.
+   Les 12 mois de `core.mouvement_mensuel` sont exposés (le groupe FLUX gouverne l'accès), alors que le catalogue n'en décrit que 3.
+2. **Reportés après P6** : les exports MKT (`/mkt/*`, questions 7 et 12 ouvertes), `/mes-questions`, et la recherche documentaire
+   (le RAG dépend de l'ancien PDP ; P8 le recâble). D'ici là, `outil=document` répond `document_indisponible`.
+3. **Un commit par sous-étape** (P6.1 à P6.8) sur la branche `refonte/p6-semantique`, chacun avec la suite verte ; fusion dans `main`
+   à la fin, avec l'accord de l'utilisateur. Le modèle de l'assistant est passé à Opus 5.5 (lignes `Co-Authored-By: Claude Opus 5.5`).
+
+### État de la branche `refonte/p6-semantique`
+- **P6.1 commitée (`c35335c`)** : `semantic/modele.yaml`, contrat `semantic/modele.schema.json` (+ exemple, `test_contrats.py`, README
+  des contrats), chargeur `sga.semantique.modele` (100 % de branches), contrat import-linter `sga.semantique` et `sga.securite` sans LLM,
+  `--cov=sga.semantique` ajouté dans `pyproject.toml`.
+- **P6.2 écrite, NON commitée** : `backend/src/sga/graph/semantique.py` (projection `lignes()`, `amorcer()`, lectures `GrapheSemantique` :
+  `version`, `candidats(famille)`, `synonymes`, `chemin`, erreur `GrapheIndisponible`), `sga/graph/__main__.py` (`seed` amorce l'ancien
+  **et** le nouveau graphe jusqu'à P6.8), `tests/integration/test_graphe_semantique.py` (**12 tests verts** avec Neo4j et PostgreSQL :
+  `PEUT_VOIR` = matrice, `Poste` = `iam.poste`, chemins Neo4j = oracle Python, tables, clés et expressions présentes dans PostgreSQL).
+  `tests/graph/test_graphe_semantique_lignes.py` a été écrit mais **jamais exécuté** (commande interrompue) : le lancer, puis commiter P6.2.
+- **P6.3 commencée, NON commitée, SANS tests** : `sga/semantique/contexte.py` (contexte visible via une sonde du PDP) et
+  `sga/semantique/validation.py` (validation de la requête du LLM). Tant qu'ils n'ont pas de tests, la couverture tombe sous 100 %
+  (`--cov=sga.semantique`). Reste aussi le prompt du LLM n° 1 (`sga/llm/traduction.py` prévu).
+- Dernière suite complète (avant P6.2) : 1618 réussis sans base ; `ruff` et `lint-imports` (4 contrats) verts.
+
+### Conception retenue (déjà dans le code, à suivre pour la suite)
+- **`modele.yaml`** : chaque *champ* a une table, une expression (`{t}` = alias de sa table), un type, une forme (`exacte` ou
+  `generalisee`) et ses **colonnes du catalogue** (`catalogue:` nom, `{groupe}`, `{groupe, produit}` ou `{mesure}`) : **le PDP décide sur
+  ces colonnes**. Les champs paramétrés (`par: produit`) restreignent une table 1-N à une ligne par client (`restriction` : produit, modèle
+  de score, `dernier: date_calcul`). Indicateurs = formules relues (`{champ}`, `{id_client}`), jamais de MIN ni MAX.
+- **Contexte visible** (`calculer_contexte`) : un élément est visible si le PDP accorderait ses colonnes dans une requête agrégée
+  (sonde `Moteur.decider`, `taille_groupe = k`) et qu'aucune n'est en `GENERALISE` sous forme exacte. Neo4j donne d'abord les candidats
+  (`PEUT_VOIR`) ; le calcul pur sert d'oracle (test d'équivalence à écrire). `nb_clients` (aucune colonne) n'est visible que si un axe l'est.
+- **Validation** (`valider`) : schéma JSON, puis tout connu **et** visible ; seule substitution : l'équivalence `age -> tranche_age`
+  (signalée dans `equivalences`). **Règle de grain** : une seule table 1-N non restreinte (les mouvements) par requête, et alors pas
+  d'indicateur « par client » (moyenne d'un champ du client) ; `COUNT(DISTINCT id_client)` reste juste. Sans aucune colonne du catalogue
+  (ex. « combien de clients au total ? »), refus `axe_requis` : **limite assumée**, le PDP refuse une demande sans colonne.
+- **Ordre prévu du pipeline (P6.6)** : entrée -> contexte (Neo4j) -> LLM n° 1 (`system` = contexte, `user` = question seule, contrat
+  du mode `mock`) -> validation -> PDP sur `colonnes_catalogue()` (`agrege=True`, `inference_ok=True`, `taille_groupe=k` garanti par le
+  `HAVING`) -> compilation avec les modes accordés -> contrôle du SQL -> audit « requête » (donne l'`audit_seq`) ->
+  `GardeInference.admettre` (motif `inference`) -> exécution (pool, lecture seule) -> contrôle de sortie (n >= k par ligne,
+  `groupes_masques` par une seconde requête) -> graphique (`tools/chart.py`) -> audit final. Pas de LLM n° 2 pour les données
+  (phrase déterministe). Réponse au format de `docs/contrats/api.md` (`statut`, `colonnes`, `lignes`, `mode_llm`…).
+- **Compilateur (P6.4)** : `FROM core.client` (racine), jointures `LEFT JOIN` des tables restreintes avec la restriction dans le `ON`
+  (valeurs en paramètres liés), `GROUP BY` des dimensions, `COUNT(DISTINCT c.id_client) AS n`, `HAVING >= k`, tri, limite ; il produit
+  aussi le `groups_sql` de l'anti-inférence (`array_agg` des `securite.client_index.idx`). Le contrôle (P6.5) refuse tout ce qui n'est pas
+  déclaré, et MIN/MAX sauf `MAX(date_calcul)` (dernier calcul de score).
+- **Motifs de refus** : la correspondance PDP -> contrat reste à écrire (`portee` -> `abac`, etc.). `finalite` n'est pas dans la liste du
+  contrat : l'ajouter à `api.md` avec le code.
+
+### Pour reprendre
+1. Lancer la pile (section 3), puis `tests/graph/test_graphe_semantique_lignes.py` et la suite ; commiter **P6.2**.
+2. **P6.3** : tests de `contexte.py` et `validation.py` (100 %), test d'équivalence contexte pur et Neo4j, prompt `sga/llm/traduction.py`,
+   fixtures `tests/fixtures/llm/` ; commiter.
+3. P6.4 à P6.8 selon le plan (`docs/PLAN_REFONTE_V2.md`) et la conception ci-dessus. P6.8 supprime tout l'ancien (section 2).
 
 ## 1. État en un coup d'œil
 
@@ -16,13 +74,13 @@
 | **P3** | Authentification interne, comptes `iam.*`, chargeur, API AUD | fait | `aae1354` |
 | **P4** | Anti-inférence transactionnelle, pool de connexions, limite sur `/ask` | fait | `971c198` |
 | **P5** | Client LLM mock/local/remote, embeddings | fait | `65779a1` |
-| P6 | Couche sémantique et nouveau pipeline | **à faire (prochaine, chemin critique)** | |
+| **P6** | Couche sémantique et nouveau pipeline | **en cours** sur `refonte/p6-semantique` (voir section 0) | P6.1 : `c35335c` |
 | P7 | Optimiseur NSGA-II de la matrice | à faire | |
 | P8 | RAG recâblé | à faire | |
 | P9 | Frontend par famille | à faire | |
 | P10 | Mesures et rapport | à faire | |
 
-- **Dépôt** : `C:\Users\amelr\OneDrive\Desktop\projet\pfe-copie`. Branche `main` = P5 incluse (avance rapide).
+- **Dépôt** : `C:\Users\amelr\OneDrive\Desktop\projet\pfe-copie`. Branche `main` = P5 incluse ; travail en cours sur `refonte/p6-semantique`.
   Les branches `refonte/p0-...` à `refonte/p3-...` existent encore (supprimables).
   **Rien n'a été poussé sur GitHub** (`origin` = `rabahikenzo4-png/pfe-copie`). Ne pousser que sur demande explicite.
 - **Identité Git locale** au dépôt : `rabahikenzo4-png` et son e-mail `noreply` GitHub. Commit racine sans passé :

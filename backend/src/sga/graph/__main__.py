@@ -27,7 +27,13 @@ def main(argv: list[str] | None = None) -> int:
     driver = get_driver()
     try:
         if args.command == "seed":
-            print(f"graphe amorcé ({seed_mod.seed(driver)} instructions)")
+            from sga.graph.semantique import amorcer
+            from sga.pdp.acces.matrice import charger_matrice
+            from sga.semantique.modele import charger_modele
+
+            n = seed_mod.seed(driver)  # ancien graphe (Column, Role) : supprimé en P6.8
+            marque = amorcer(driver, charger_modele(), charger_matrice())
+            print(f"graphe amorcé ({n} instructions ; graphe sémantique {marque})")
             return 0
         if not args.dsn:
             print("DSN manquant : --dsn ou SGA_AUDITOR_DSN", file=sys.stderr)
