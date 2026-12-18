@@ -1,0 +1,75 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Actions épinglées par SHA de commit (Q4) : la balise en commentaire sert à la mise à jour.
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 20
+    env:
+      SGA_TEST_DSN: postgresql://postgres:ci@localhost:5432/postgres
+      SGA_TEST_KEYCLOAK_URL: http://localhost:8080
+      SGA_TEST_NEO4J_URI: bolt://localhost:7687
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      - run: uv sync
+      # Aucun secret par défaut : le .env de la CI est généré à neuf (valeurs jetables) à chaque run.
+      - name: Générer les secrets de la CI
+        run: |
+          uv run python -m sga.settings init ../.env
+          grep -v '^#' ../.env >> "$GITHUB_ENV"
+      - name: Keycloak (realm de TEST) et Neo4j
+        working-directory: infra
+        run: |
+          docker compose --env-file ../.env -f docker-compose.yml -f docker-compose.test.yml \
+            --profile light up -d keycloak neo4j
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:9000/health/ready && curl -sf http://localhost:7474 && exit 0
+            sleep 5
+          done
+          docker compose --env-file ../.env logs keycloak neo4j
+          exit 1
+      - run: uv run ruff check .
+      - run: uv run lint-imports
+      - run: uv run pytest
+
+  audit-dependances:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      - name: pip-audit sur les dépendances verrouillées (hors outils de développement)
+        run: |
+          uv export --frozen --no-dev --no-emit-project --no-hashes -o requirements-audit.txt
+          uvx pip-audit --requirement requirements-audit.txt --no-deps --disable-pip
+
+  image-docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Construire l'image de l'API et vérifier qu'elle ne tourne pas en root
+        run: |
+          docker build -t sga-api:ci backend
+          test "$(docker run --rm --entrypoint id sga-api:ci -u)" != "0"
