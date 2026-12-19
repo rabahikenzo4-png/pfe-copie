@@ -137,3 +137,51 @@ def test_contexte_de_porte_l_habilitation_et_le_produit(moteur):
 
 def test_references_ne_contiennent_que_des_identifiants():
     assert references((extrait(3, "ctrl-x"),)) == [{"id": 3, "document": "ctrl-x", "ordre": 0}]
+
+
+# --- profil sans donnée ouverte (AUD) : route directe vers les documents, sans LLM -------------
+AUD = Principal("u-aud-01", "AUD", "AUD_CONFORMITE")
+QUESTION_AUD = "Comment traiter une alerte d'inférence ?"
+
+
+class LlmInterdit:
+    mode = "mock"
+
+    def chat(self, *_):
+        raise AssertionError("le LLM ne doit pas être appelé pour un profil sans donnée")
+
+    def disponible(self):
+        return True
+
+
+def construire_aud(monde, fabriquer, documents):
+    monde.llm = LlmInterdit()
+    copilote = fabriquer()
+    copilote.documents = documents
+    return copilote
+
+
+def test_aud_interroge_les_documents_sans_appeler_le_llm(monde, fabriquer):
+    docs = DocumentsFactices(Resultat((extrait(4, "ctrl-alerte-inference"),), True, 2))
+    r = construire_aud(monde, fabriquer, docs).ask(AUD, QUESTION_AUD)
+    assert (r["statut"], r["outil"]) == ("ok", "document") and len(r["extraits"]) == 1
+    question, contexte = docs.appels[0]
+    assert question == QUESTION_AUD and contexte == Contexte("AUD", 0, None)
+    entree = charge(monde, "copilote_document")
+    assert entree["requete"]["route"] == "contexte_vide" and entree["contexte"]["habilitation"] == 0
+    assert monde.lecteur.appels == [] and monde.source.appels == []
+
+
+def test_aud_sans_document_pertinent_garde_le_refus_rbac(monde, fabriquer):
+    docs = DocumentsFactices(Resultat((), False, 3))
+    r = construire_aud(monde, fabriquer, docs).ask(AUD, "Quel est le taux de détention ?")
+    assert (r["statut"], r["motif"]) == ("refus", "rbac") and "extraits" not in r
+    assert evenements(monde) == ["copilote_refus"]
+    entree = charge(monde, "copilote_refus")
+    assert entree["code"] == "contexte_vide" and entree["candidats"] == 3
+
+
+def test_aud_sans_recherche_documentaire_garde_le_refus_rbac(monde, fabriquer):
+    r = construire_aud(monde, fabriquer, None).ask(AUD, QUESTION_AUD)
+    assert (r["statut"], r["motif"]) == ("refus", "rbac")
+    assert charge(monde, "copilote_refus")["code"] == "contexte_vide"

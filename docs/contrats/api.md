@@ -87,7 +87,7 @@ l'audit (`copilote_refus`, champ `code`). `k_anonymat` couvre aussi un groupe du
 **Réponse documentaire (P8.4).** Quand le LLM classe la question comme documentaire, `/ask` ne lit aucune donnée : il cite jusqu'à 4 extraits du corpus visibles du profil (famille, habilitation et produit du jeton, jamais de la question), sans second LLM.
 `{"statut": "ok", "outil": "document", "extraits": [{"document", "titre", "categorie", "texte", "similarite"}], "synthese", "mode_llm", "audit_seq"}`.
 Sans document pertinent (sous le seuil de similarité), `extraits` est vide et `synthese` le dit : ce n'est pas un refus. L'audit (`copilote_document`) garde les identifiants des extraits, jamais leur texte. Un résultat inutilisable (extrait non visible, autre modèle d'embedding) donne `statut = erreur` et un `copilote_refus` (`document:fuite` ou `document:modele`). `503 documents_indisponible` : base documentaire arrêtée.
-Limite connue : un profil sans donnée ouverte (AUD) reçoit encore `contexte_vide` avant même le LLM, donc ne peut pas interroger les documents (à trancher en P8.5).
+Profil sans donnée ouverte (AUD) : le LLM n'est pas appelé, la question va directement à la recherche documentaire (audit : `requete.route = contexte_vide`). Sans document pertinent, ou sans recherche documentaire configurée, le refus `rbac` / `contexte_vide` d'origine s'applique.
 
 ## 5. Marketing (P6 et P9)
 

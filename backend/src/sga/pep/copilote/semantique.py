@@ -32,9 +32,11 @@ class Graphe(Protocol):
 class QuestionDocumentaire(Exception):  # noqa: N818 - contrôle de flux, comme `Refus`
     """Le LLM n° 1 a classé la question comme documentaire : la recherche prend le relais."""
 
-    def __init__(self, question: str, brute: dict[str, Any]) -> None:
+    def __init__(
+        self, question: str, brute: dict[str, Any], repli: Refus | None = None
+    ) -> None:
         super().__init__(question)
-        self.question, self.brute = question, brute
+        self.question, self.brute, self.repli = question, brute, repli
 
 
 @dataclass(frozen=True)
@@ -63,7 +65,12 @@ def interpreter(
         candidats=graphe.candidats(principal.famille), synonymes=graphe.synonymes(),
     )  # fmt: skip
     if contexte.vide:
-        raise Refus("rbac", "contexte_vide", "Aucune donnée n'est ouverte à votre profil.")
+        # Aucune donnée ouverte (AUD) : le LLM n'est pas appelé, la question va aux documents.
+        # Sans document pertinent, le refus d'origine s'applique (`repli`).
+        refus = Refus("rbac", "contexte_vide", "Aucune donnée n'est ouverte à votre profil.")
+        brute = {"outil": "document", "question_documentaire": question[:300],
+                 "route": "contexte_vide"}  # fmt: skip
+        raise QuestionDocumentaire(question, brute, refus)
     try:
         brute = traduire(llm, question, contexte, modele)
     except LlmError as exc:

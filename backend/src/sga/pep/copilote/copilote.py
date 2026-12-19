@@ -170,6 +170,8 @@ class Copilote:
         """Outil `document` : extraits cités tels quels, sans second LLM. L'audit garde les
         identifiants des extraits, jamais leur texte."""
         if self.documents is None:
+            if documentaire.repli is not None:  # profil sans donnée et sans documents : refus
+                return self._refuser(principal, texte, documentaire.repli)
             raise ComposantIndisponible("documents")
         contexte = contexte_de(principal, self.moteur)
         portee = {"famille": contexte.famille, "habilitation": contexte.habilitation,
@@ -184,6 +186,11 @@ class Copilote:
             return self._refuser(
                 principal, texte, refus, requete=documentaire.brute, contexte=portee,
                 detail=str(exc)[:200],
+            )  # fmt: skip
+        if not resultat.pertinent and documentaire.repli is not None:
+            return self._refuser(
+                principal, texte, documentaire.repli, requete=documentaire.brute, contexte=portee,
+                candidats=resultat.candidats,
             )  # fmt: skip
         seq = self._ecrire(
             principal, EVENT_DOCUMENT,
