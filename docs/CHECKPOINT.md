@@ -1,11 +1,15 @@
-# CHECKPOINT : reprise de la refonte, P0 à P7 dans `main`, P8 (RAG) en cours sur `refonte/p8-rag`
+# CHECKPOINT : reprise de la refonte, P0 à P7 dans `main`, P8 (RAG) en cours sur `refonte/p8-rag` (P8.1 à P8.3 faites, reprise à P8.4)
 
 > **Écrit le 2026-12-19**, après P8.2 (branche `refonte/p8-rag`). **Lire d'abord la section « REPRISE : P8.3 » ci-dessous**, puis « REPRISE : après P7 » (bilan de P7), puis la section 0 pour l'historique de P6. À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
 
-## REPRISE : P8.3 (nouvelle session)
+## P8.3 faite (recherche hybride) : reprise à P8.4
+
+**Réalisé** : `sga.rag.fusion` (pur, 100 % de branches : RRF k = 60, `appliquer_seuil`, `verifier_modele`, `ensure_visible`, erreurs `ExtraitNonVisible` et `ModeleIncompatible`, `Contexte`, `Extrait`) et `sga.rag.recherche.rechercher(conn, question, contexte, embedder, corpus, seuil=, limite=, candidats=)` -> `Resultat(extraits, pertinent, candidats)`. `conn` = connexion `sga_rag_reader` (`settings.rag_dsn`) ; le contexte est posé par `set_config` local à la transaction ; plein texte en OU (`replace(plainto_tsquery, ' & ', ' | ')`), 20 + 20 candidats, fusion, modèle, `ensure_visible`, seuil, 4 extraits. Question vide = aucun accès à la base. **`SEUIL_DEFAUT` = 0,5 est provisoire, jamais mesuré** (à régler en P8.6). `ensure_visible` lève une erreur : P8.4 doit la journaliser. Suite complète : 1419 verts, 100 %. Tests : `tests/rag/test_recherche.py`, `tests/integration/test_recherche_pg.py`. Piège : variable Neo4j = `SGA_NEO4J_PASSWORD` dans `.env`. **Reste : P8.4 à P8.6** (le bloc ci-dessous décrit la reprise à P8.3, déjà réalisée).
+
+## REPRISE : P8.3 (historique)
 
 **État** : `main` = P0 à P7 (P7 fusionnée en avance rapide, `ba748a3`, rien poussé). Branche de travail **`refonte/p8-rag`** (depuis `main`), arbre propre : **P8.1 (`db0df8b`) et P8.2 (`44dbb55`) commitées**.
 Dernière suite complète (PostgreSQL et Neo4j) : 1389 verts, couverture 100 %, `ruff` et `lint-imports` (5 contrats) verts. Plan P8 validé par l'utilisateur le 2026-12-19 (découpage P8.1 à P8.6 ci-dessous, un commit par sous-étape, accord avant fusion, ne rien pousser).
