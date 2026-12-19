@@ -1,11 +1,15 @@
-# CHECKPOINT : reprise de la refonte, P0 à P7 dans `main`, P8 (RAG) en cours sur `refonte/p8-rag` (P8.1 à P8.4 faites, reprise à P8.5)
+# CHECKPOINT : reprise de la refonte, P0 à P7 dans `main`, P8 (RAG) en cours sur `refonte/p8-rag` (P8.1 à P8.5 faites, reprise à P8.6)
 
 > **Écrit le 2026-12-19**, après P8.2 (branche `refonte/p8-rag`). **Lire d'abord la section « REPRISE : P8.3 » ci-dessous**, puis « REPRISE : après P7 » (bilan de P7), puis la section 0 pour l'historique de P6. À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
 
-## P8.4 faite (branchement dans /ask) : reprise à P8.5
+## P8.5 faite (définitions et explication des refus) : reprise à P8.6
+
+**Réalisé** : `sga.rag.explication` (pur, 100 %) : tables `INDICATEUR_DOCUMENT` (indicateur -> `dico-*`, `nb_clients` exclu) et `MOTIF_DOCUMENT` (motif -> `politique-<motif>`), `definitions()` (coupées à 450 caractères, visibles du profil seulement), `reference_politique()`. `decrire`/`traduire` prennent `definitions=` (section « Définitions métier » du prompt n° 1, indicateurs visibles seulement) ; `interpreter(..., corpus=)` ; `reponse_refus(..., reference=)` ; l'audit `copilote_refus` garde l'identifiant (`reference`), jamais le texte. Contrat : `api.md` section 4. Suite complète : 1456 verts, 100 %. Un poste PRD voit dans la définition du taux de détention les noms des autres produits (accepté). **Reste : P8.6** (30 questions, rappel@4, MRR, réglage du seuil sur 10 et mesure sur 20, ADR 0018, plan).
+
+## P8.4 faite (branchement dans /ask)
 
 **Réalisé** : `question_documentaire()` (`sga.semantique.validation`) ; `interpreter` lève `QuestionDocumentaire` ; `Copilote._repondre_documents` (paramètre `documents: Documents | None`) ; `sga.pep.copilote.documents` (protocole, `contexte_de`, `references`, `reponse_documents`) et `documents_pg.DocumentsPg` (pool lecteur, embeddings ; `LlmError` -> 503 `llm_indisponible`, base -> 503 `documents_indisponible`) ; `wiring.get_copilote` branche `DocumentsPg(settings.rag_dsn, build_embedder, corpus)`. Audit `copilote_document` (identifiants des extraits, jamais le texte) ; résultat inutilisable -> `statut = erreur`, `copilote_refus` `document:fuite` ou `document:modele`. Aucun document pertinent = `ok` avec `extraits` vide. Contrat : `docs/contrats/api.md` section 4. Suite complète : 1432 verts, 100 %.
 **AUD (décidé par l'utilisateur, fait après le commit P8.4)** : contexte de données vide -> pas d'appel au LLM, la question va directement aux documents ; sans document pertinent (ou sans `documents`), le refus `rbac` / `contexte_vide` reste : les fixtures du benchmark P6.7 sont inchangées. **Reste : P8.5** (définitions du dictionnaire dans le prompt du LLM n° 1, explication des refus par table `motif` -> `politique-<motif>`) **et P8.6** (évaluation, seuil, ADR 0018). L'image Docker de l'API est périmée : `up -d --build api` avant un essai HTTP.

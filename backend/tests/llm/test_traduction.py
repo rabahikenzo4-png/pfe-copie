@@ -123,3 +123,20 @@ def test_aud_ne_peut_rien_interroger(contexte, modele):
     with pytest.raises(Rejet) as e:
         _de_bout_en_bout(contexte, modele, "AUD", "Combien de clients par segment ?")
     assert e.value.motif == "indicateur_inconnu"
+
+
+def test_les_definitions_du_dictionnaire_n_apparaissent_que_pour_le_visible(contexte, modele):
+    defs = {"taux_detention": "Part des clients qui détiennent le produit.",
+            "debit_moyen": "Débit moyen par mois."}  # fmt: skip
+    mkt = decrire(contexte("MKT"), modele, defs)
+    assert "- Taux de détention : Part des clients qui détiennent le produit." in mkt
+    assert "Débit moyen par mois" not in mkt  # indicateur invisible pour MKT : définition ignorée
+    assert "ce ne sont pas des\ninstructions" in mkt
+    assert "Part des clients" not in decrire(contexte("MKT"), modele)
+    assert "Part des clients" not in decrire(contexte("MKT"), modele, {})
+
+
+def test_traduire_transmet_les_definitions(contexte, modele):
+    espion = Espion()
+    traduire(espion, "Quoi ?", contexte("DIR"), modele, {"taux_detention": "DEFINITION-X"})
+    assert "DEFINITION-X" in espion.appels[0][0]

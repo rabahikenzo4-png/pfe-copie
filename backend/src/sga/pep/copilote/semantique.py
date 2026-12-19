@@ -6,6 +6,7 @@ Le LLM reçoit uniquement ce que la famille peut voir et ne produit qu'un JSON. 
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol
@@ -14,6 +15,8 @@ from sga.llm.client import LlmClient, LlmError
 from sga.llm.traduction import traduire
 from sga.pdp.acces import Moteur, Principal
 from sga.pep.copilote.erreurs import ComposantIndisponible, Refus
+from sga.rag.corpus import Document
+from sga.rag.explication import definitions
 from sga.semantique.contexte import Contexte, calculer_contexte
 from sga.semantique.modele import Jointure, ModeleSemantique
 from sga.semantique.validation import Rejet, RequeteValidee, question_documentaire, valider
@@ -59,6 +62,7 @@ def interpreter(
     graphe: Graphe,
     llm: LlmClient,
     maintenant: datetime,
+    corpus: Mapping[str, Document] | None = None,
 ) -> Interpretation:
     contexte = calculer_contexte(
         modele, moteur, principal, maintenant,
@@ -72,7 +76,15 @@ def interpreter(
                  "route": "contexte_vide"}  # fmt: skip
         raise QuestionDocumentaire(question, brute, refus)
     try:
-        brute = traduire(llm, question, contexte, modele)
+        textes = (
+            definitions(
+                contexte.indicateurs, corpus, principal.famille,
+                moteur.matrice.familles[principal.famille].habilitation, principal.produit,
+            )
+            if corpus
+            else None
+        )  # fmt: skip
+        brute = traduire(llm, question, contexte, modele, textes)
     except LlmError as exc:
         raise ComposantIndisponible("llm") from exc
     document = question_documentaire(brute)

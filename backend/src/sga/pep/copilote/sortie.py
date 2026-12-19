@@ -77,13 +77,18 @@ def reponse_ok(
     }
 
 
-def reponse_refus(refus: Refus, *, mode_llm: str, audit_seq: int) -> dict[str, Any]:
+def reponse_refus(
+    refus: Refus, *, mode_llm: str, audit_seq: int, reference: dict[str, Any] | None = None
+) -> dict[str, Any]:
     if refus.erreur:
         return {
             "statut": "erreur", "explication": refus.explication,
             "mode_llm": mode_llm, "audit_seq": audit_seq,
         }  # fmt: skip
-    return {
+    reponse = {
         "statut": "refus", "motif": refus.motif, "explication": refus.explication,
         "mode_llm": mode_llm, "audit_seq": audit_seq,
     }  # fmt: skip
+    if reference is not None:  # document de politique qui explique ce motif (P8.5)
+        reponse["reference"] = reference
+    return reponse

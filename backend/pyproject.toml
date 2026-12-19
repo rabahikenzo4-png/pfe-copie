@@ -48,7 +48,7 @@ addopts = """-ra --strict-markers --cov=sga.pdp --cov=sga.optimiseur --cov=sga.r
 --cov=sga.pep.copilote.copilote --cov=sga.pep.copilote.entree --cov=sga.pep.copilote.erreurs \
 --cov=sga.pep.copilote.semantique --cov=sga.pep.copilote.decision --cov=sga.pep.copilote.compilation \
 --cov=sga.pep.copilote.execution --cov=sga.pep.copilote.sortie \
---cov=sga.pep.copilote.documents \
+--cov=sga.pep.copilote.documents --cov=sga.rag.explication \
 --cov-branch \
 --cov-report=term-missing:skip-covered --cov-fail-under=100"""
 markers = [

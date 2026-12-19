@@ -12,7 +12,7 @@ from sga.pep.copilote.erreurs import ComposantIndisponible
 from sga.rag.corpus import charger_corpus
 from sga.rag.fusion import Contexte, Extrait, ExtraitNonVisible, ModeleIncompatible
 from sga.rag.recherche import Resultat
-from tests.copilote.conftest import DIR, QUESTION
+from tests.copilote.conftest import DIR, NOW, QUESTION
 
 CORPUS = {d.id: d for d in charger_corpus()}
 DOC = {"outil": "document", "question_documentaire": "Comment fonctionne le k-anonymat ?"}
@@ -185,3 +185,53 @@ def test_aud_sans_recherche_documentaire_garde_le_refus_rbac(monde, fabriquer):
     r = construire_aud(monde, fabriquer, None).ask(AUD, QUESTION_AUD)
     assert (r["statut"], r["motif"]) == ("refus", "rbac")
     assert charge(monde, "copilote_refus")["code"] == "contexte_vide"
+
+
+# --- P8.5 : définitions dans le prompt, document de politique pour chaque refus ----------------
+class LlmEspion(LlmDocument):
+    def __init__(self, reponse):
+        self.reponse, self.systemes = reponse, []
+
+    def chat(self, system, user, schema=None):
+        self.systemes.append(system)
+        return json.dumps(self.reponse)
+
+
+def test_le_prompt_du_llm_recoit_les_definitions_visibles(monde, fabriquer):
+    monde.llm = LlmEspion({"outil": "hors_perimetre"})
+    copilote = fabriquer()
+    copilote.documents = DocumentsFactices()
+    copilote.ask(DIR, QUESTION)
+    system = monde.llm.systemes[0]
+    assert "Définitions métier" in system and "part des clients" in system
+    assert "Débit mensuel moyen :" in system  # DIR (habilitation 4) voit les flux
+
+
+def test_sans_documents_le_prompt_n_a_pas_de_definitions(monde, fabriquer):
+    monde.llm = LlmEspion({"outil": "hors_perimetre"})
+    fabriquer().ask(DIR, QUESTION)
+    assert "part des clients" not in monde.llm.systemes[0]
+
+
+def test_un_refus_cite_son_document_de_politique(monde, fabriquer):
+    monde.llm = LlmEspion({"outil": "hors_perimetre"})
+    copilote = fabriquer()
+    copilote.documents = DocumentsFactices(Resultat((), False, 0))
+    expire = Principal("u-x", "DIR", "DIR_RETAIL", valid_until=NOW.replace(year=2020))
+    r = copilote.ask(expire, QUESTION)  # contexte vide + aucun document -> refus rbac
+    assert r["motif"] == "rbac" and r["reference"]["document"] == "politique-rbac"
+    assert r["reference"]["titre"] and r["reference"]["texte"]
+    assert charge(monde, "copilote_refus")["reference"] == "politique-rbac"
+    assert r["reference"]["texte"][:40] not in json.dumps(charge(monde, "copilote_refus"))
+
+
+def test_refus_sans_document_ou_en_erreur_n_a_pas_de_reference(monde, fabriquer):
+    # hors périmètre : pas de document ; recherche non configurée : pas de référence non plus
+    monde.llm = LlmEspion({"outil": "hors_perimetre"})
+    copilote = fabriquer()
+    copilote.documents = DocumentsFactices()
+    r = copilote.ask(DIR, QUESTION)
+    assert r["motif"] == "hors_perimetre" and "reference" not in r
+    r = fabriquer().ask(Principal("u-x", "DIR", "DIR_RETAIL", valid_until=NOW.replace(year=2020)),
+                        QUESTION)  # fmt: skip
+    assert "reference" not in r

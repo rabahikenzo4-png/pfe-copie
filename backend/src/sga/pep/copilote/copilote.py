@@ -32,6 +32,7 @@ from sga.pep.copilote.erreurs import ComposantIndisponible, Refus
 from sga.pep.copilote.execution import ErreurExecution, Lecteur, SortieBloquee, executer
 from sga.pep.copilote.semantique import Graphe, QuestionDocumentaire, interpreter
 from sga.pep.copilote.sortie import reponse_ok, reponse_refus
+from sga.rag.explication import reference_politique
 from sga.rag.fusion import ExtraitNonVisible, RechercheError
 from sga.securite.admission import GardeInference
 from sga.securite.groupes import DIFFERENCE
@@ -79,12 +80,20 @@ class Copilote:
     def _refuser(
         self, principal: Principal, question: str, refus: Refus, **contexte: Any
     ) -> dict[str, Any]:
+        reference = None
+        if self.documents is not None and not refus.erreur:
+            portee = contexte_de(principal, self.moteur)
+            reference = reference_politique(
+                refus.motif, self.documents.corpus, portee.famille, portee.habilitation,
+                portee.produit,
+            )  # fmt: skip
         seq = self._ecrire(
             principal, EVENT_REFUS,
             {"question": question[:MAX_QUESTION], "motif": refus.motif, "code": refus.code,
-             "statut": refus.statut, **contexte},
+             "statut": refus.statut,
+             **({"reference": reference["document"]} if reference else {}), **contexte},
         )  # fmt: skip
-        return reponse_refus(refus, mode_llm=self.llm.mode, audit_seq=seq)
+        return reponse_refus(refus, mode_llm=self.llm.mode, audit_seq=seq, reference=reference)
 
     # -- pipeline --------------------------------------------------------------------------
     def ask(self, principal: Principal, question: str) -> dict[str, Any]:
@@ -104,6 +113,7 @@ class Copilote:
             interp = interpreter(
                 texte, principal, modele=self.modele, moteur=self.moteur, graphe=self.graphe,
                 llm=self.llm, maintenant=maintenant,
+                corpus=self.documents.corpus if self.documents else None,
             )  # fmt: skip
         except QuestionDocumentaire as documentaire:
             return self._repondre_documents(principal, texte, documentaire)
