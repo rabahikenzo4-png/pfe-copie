@@ -420,6 +420,14 @@ passe `valider` du Copilot, grain compris ; aucun flux pour MKT et PRD ; poste P
 Le signal d'optimisation vient donc surtout de la baisse de couverture quand l'exposition diminue, pas d'un gain à chercher.
 *Limite :* corpus BROUILLON rédigé par l'assistant (statut `brouillon`), à valider avec l'encadrante.
 
+**Réalisé en P7.2 :** paquet `sga.optimiseur` : `corpus` (chargeur), `espace` (26 gènes, domaines pris à `verifier_matrice`, 5,0·10¹¹ matrices valides, réparation = borner l'indice,
+modes du plus protecteur au plus exposé), `couverture` (version rapide, 0,7 ms par évaluation : colonnes accordées, champ visible, équivalence `age` -> `tranche_age`, indicateur sans colonne),
+`objectifs` (couverture, exposition, complexité), `reference` (rejoue le vrai chemin du Copilot : contexte du PDP puis validation). Tests : couverture rapide **égale** à la vraie sur 300 matrices
+tirées au hasard, aux extrêmes et gène par gène ; domaines vérifiés contre `verifier_matrice` ; monotonie, exposition recalculée à la main. 100 % de branches.
+Matrice actuelle : couverture 0,920 (DIR, MKT, PRD à 1, DAT à 15/22), exposition 704, complexité 15.
+*Écarts au plan :* pas de bits d'export parmi les gènes (aucune question du corpus ne les récompense : l'optimiseur les aurait tous coupés ; l'export de MKT reste une exigence métier fixée) ;
+l'espace a donc 26 gènes et non 40 ; ADR 0017 corrigé (10²⁴ annoncé, 5,0·10¹¹ mesuré). GENERALISE n'est pas « plus ouvert » pour la couverture : il retire la forme exacte.
+
 ---
 
 ### P8 — RAG recâblé

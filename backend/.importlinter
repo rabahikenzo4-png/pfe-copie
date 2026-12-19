@@ -42,11 +42,12 @@ allow_indirect_imports = False
 # Couche sémantique (P6) et sécurité transactionnelle (P4) : le LLM produit une requête sémantique,
 # mais la validation, le compilateur SQL, son contrôle et l'anti-inférence sont déterministes.
 [importlinter:contract:semantique-sans-llm]
-name = La couche sémantique et l'anti-inférence n'importent aucun LLM
+name = La couche sémantique, l'anti-inférence et l'optimiseur n'importent aucun LLM
 type = forbidden
 source_modules =
     sga.semantique
     sga.securite
+    sga.optimiseur
 forbidden_modules =
     sga.llm
     ollama

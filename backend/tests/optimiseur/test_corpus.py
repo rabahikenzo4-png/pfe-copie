@@ -101,9 +101,7 @@ def test_postes_prd_et_portee_du_produit(corpus, modele, matrice, tout_visible):
         if poste is not None:
             assert poste in matrice.postes, q["id"]
             assert matrice.postes[poste].famille == q["famille"], q["id"]
-        scores = [
-            i for i in q["requete"]["indicateurs"] if i["nom"] == "score_appetence_moyen"
-        ]
+        scores = [i for i in q["requete"]["indicateurs"] if i["nom"] == "score_appetence_moyen"]
         if q["famille"] == "PRD" and scores:
             assert poste is not None, f"{q['id']} : poste obligatoire (portée ABAC)"
             assert all(matrice.postes[poste].produit == i["produit"] for i in scores), q["id"]
@@ -148,9 +146,7 @@ def test_couverture_de_la_matrice_actuelle(corpus, modele, matrice):
     couvertes: dict[str, list[bool]] = {f: [] for f in FAMILLES}
     for q in corpus["questions"]:
         poste = matrice.postes[q.get("poste") or POSTE_PAR_DEFAUT[q["famille"]]]
-        principal = Principal(
-            "u-test", poste.famille, poste.code, produit=poste.produit
-        )
+        principal = Principal("u-test", poste.famille, poste.code, produit=poste.produit)
         contexte = calculer_contexte(modele, moteur, principal, maintenant)
         try:
             valider(q["requete"], contexte, modele)
