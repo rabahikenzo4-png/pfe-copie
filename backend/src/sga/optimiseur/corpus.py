@@ -39,3 +39,8 @@ def charger_corpus(chemin: Path = CORPUS_PATH, schema: Path = SCHEMA_PATH) -> li
         Question(q["id"], q["famille"], q.get("poste"), q["texte"], q["requete"])
         for q in data["questions"]
     ]
+
+
+def statut_corpus(chemin: Path = CORPUS_PATH) -> str:
+    """`brouillon` ou `valide` : l'encadrante valide le corpus, la couverture en dépend."""
+    return str(yaml.safe_load(chemin.read_text(encoding="utf-8"))["statut"])
