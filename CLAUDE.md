@@ -53,6 +53,7 @@ policy/{schemas,exemples}/   semantic/   docs/{adr,contrats}/   .github/workflow
 - Benchmark P6.7 (PostgreSQL et Neo4j requis, LLM `mock` par défaut) : `SGA_TEST_DSN=... SGA_TEST_NEO4J_URI=bolt://127.0.0.1:7687 SGA_NEO4J_PASSWORD=... uv run pytest tests/eval -q --no-cov` ;
   `SGA_EVAL_ADMIN_DSN=<DSN super-utilisateur de la vraie base>` pour les 50 000 clients ; `SGA_EVAL=1` pour le LLM réel (`SGA_EVAL_ENFORCE=1` impose précision ≥ 70 %). Rapport : `reports/phase6_eval.json`.
 - Optimiseur (P7, hors ligne, sans base) : `uv run python -m sga.optimiseur front` (front prouvé par Z3 -> `reports/phase7_front.json`), `... proposer ID` (proposition de matrice, jamais appliquée).
+- RAG (P8) : `uv run python -m sga.rag ingerer [--tout] [--a-blanc]` (corpus `rag/corpus` -> `rag.*`, rôle `sga_rag_writer`, variable `SGA_RAG_WRITER_DSN`, embeddings selon `EMBED_MODE`). Une base déjà créée n'a pas `15_rag.sql` : voir CHECKPOINT.
 - Tests d'intégration : `SGA_TEST_DSN` (PostgreSQL) et `SGA_TEST_NEO4J_URI` (Neo4j), sinon ignorés.
 - Schéma normalisé : après toute modification de `policy/catalogue.yaml` ou des référentiels,
   `cd backend; uv run python -m sga.policy.ddl` régénère `10_ref_donnees.sql` et `11_client_360.sql` (un test vérifie qu'ils sont à jour).

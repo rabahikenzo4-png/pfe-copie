@@ -5,6 +5,15 @@
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
 
+## EN COURS : P8 (RAG), branche `refonte/p8-rag` (depuis `main`, P7 incluse)
+
+**Fait** : P8.1 (`db0df8b`, corpus de 40 documents `rag/corpus/*.md`, contrat `rag/document.schema.json`, `sga.rag.corpus`) et P8.2 (schéma `rag` sous RLS `infra/postgres/init/15_rag.sql`, `sga.rag.{decoupe,ingestion,cli}`,
+`python -m sga.rag ingerer`). Suite complète avec PostgreSQL et Neo4j : 1389 verts, couverture 100 %. **À faire** : P8.3 recherche hybride (RRF, seuil, `ensure_visible`), P8.4 branchement de `outil=document` dans `/ask`,
+P8.5 définitions dans le prompt et explication des refus (un document `politique-<motif>` par motif), P8.6 évaluation (30 questions, rappel@4, MRR, réglage du seuil sur 10 questions et mesure sur 20) et documents.
+**Pour la base Docker locale** : le script 15 est appliqué (`Get-Content infra\postgres\init\15_rag.sql | docker exec -i sga-v2-postgres-1 psql -U sga -d sga`) ; l'ingestion avec les vrais embeddings exige `ollama pull nomic-embed-text` sur le portable et
+`SGA_RAG_WRITER_DSN` dans le shell (voir `.env.example`). Le contexte RLS se pose avec `set_config('sga.famille' | 'sga.habilitation' | 'sga.produit', valeur, true)` dans la transaction de lecture, rôle `sga_rag_reader`.
+**Pièges** : les fichiers du dépôt sont en CRLF sur le disque (patcher avec `newline=''`) ; titres YAML contenant `: ` entre guillemets ; `sga.rag` ne peut pas importer `sga.llm.{client,factory,...}` (contrat import-linter, sauf `sga.rag.cli` ignoré).
+
 ## REPRISE : après P7 (nouvelle session)
 
 **État** : `main` = P0 à P6 (rien poussé). Branche `refonte/p7-optimiseur` (depuis `main`) : **P7.1 à P7.6 faites et commitées, pas encore fusionnée** (l'utilisateur décide ; avance rapide possible).

@@ -461,6 +461,13 @@ matrice actuelle dans la population initiale, graine 42, front dédoublonné). T
 
 **Critère de fin.** Rappel@4 et MRR mesurés sur 30 questions. Phrases-témoins jamais visibles hors de leur portée.
 
+**Réalisé en P8.1 :** corpus de 40 documents (`rag/corpus/*.md`, en-tête YAML : familles, rang de 0 à 4, produit, motif de refus, phrase-témoin), contrat `rag/document.schema.json`, `sga.rag.corpus` (chargeur, `Document.visible_par`, somme de contrôle).
+Décisions : rang 0 pour AUD (habilitation 0) ; une fiche détaillée par produit, visible du seul poste PRD de ce produit ; un document de politique d'accès par motif de refus du PDP (pour P8.5). Corpus BROUILLON à valider avec l'encadrante.
+**Réalisé en P8.2 :** `infra/postgres/init/15_rag.sql` (schéma `rag`, tables `document` et `extrait` avec `tsvector` français, `vector(768)` et index HNSW, RLS forcée sur `sga.famille`, `sga.habilitation`, `sga.produit`, échec fermé si le contexte manque, droits minimaux pour `sga_rag_reader` et `sga_rag_writer`),
+`sga.rag.decoupe` (extraits de 800 caractères au plus, titre en tête), `sga.rag.ingestion` (une transaction, somme de contrôle, réingestion complète si le modèle d'embedding change, rien d'écrit si les embeddings sont invalides), `python -m sga.rag ingerer`.
+Tests : la RLS rend exactement les documents de `Document.visible_par` pour chaque famille et chaque produit ; aucune phrase-témoin hors de sa portée ; le lecteur ne peut rien écrire ; les autres rôles ne lisent pas le RAG.
+*Limite :* les extraits sont courts (un par document en moyenne) : le corpus est petit ; la valeur du découpage se verra avec un corpus plus riche.
+
 ---
 
 ### P9 — Frontend par famille

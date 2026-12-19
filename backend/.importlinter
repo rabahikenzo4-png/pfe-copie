@@ -103,4 +103,8 @@ forbidden_modules =
     litellm
     transformers
     llama_cpp
+ignore_imports =
+    # L'outil d'ingestion construit son embedder depuis l'environnement (embeddings seuls).
+    sga.rag.cli -> sga.llm.factory
+    sga.rag.cli -> sga.llm.client
 allow_indirect_imports = True
