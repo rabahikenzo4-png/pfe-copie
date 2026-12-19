@@ -1,9 +1,35 @@
-# CHECKPOINT : reprise de la refonte, P0 à P7 dans `main`, P8 (RAG) en cours sur `refonte/p8-rag` (P0 à P8 fusionnées dans `main`, prochaine phase P9)
+# CHECKPOINT : reprise de la refonte, P0 à P8 dans `main`, prochaine phase P9 (frontend, plan validé)
 
-> **Écrit le 2026-12-19**, après P8.2 (branche `refonte/p8-rag`). **Lire d'abord la section « REPRISE : P8.3 » ci-dessous**, puis « REPRISE : après P7 » (bilan de P7), puis la section 0 pour l'historique de P6. À lire en premier dans une nouvelle session, avec
+> **Écrit le 2026-12-19**, après la fusion de P8 et la validation du plan de P9. **Lire d'abord la section « REPRISE : P9 » ci-dessous**, puis « P8.6 faite » (bilan du RAG), « REPRISE : après P7 » (bilan de P7) et la section 0 (historique de P6). À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
+
+## REPRISE : P9 (frontend), plan validé par l'utilisateur le 2026-12-19
+
+**État** : `main` = P0 à P8 (`afdb1cd`), arbre propre, rien poussé. Aucune branche P9 créée : la première chose à faire est `git switch -c refonte/p9-frontend`. `frontend/` ne contient qu'un README. Node 26 et npm 11 sont installés (**npm, pas pnpm**, décision de l'utilisateur ; le README de `frontend/` cite pnpm : à corriger). Dernière suite complète : 1470 verts, 100 %.
+
+**Routes de l'API qui existent** : `/ask`, `/health`, `/etat-llm` (`main.py`) ; `/auth/connexion|rafraichir|deconnexion`, `/.well-known/jwks.json`, `/auth/demo/profils|session` (dev), `/moi`, `/aud/comptes`, `/aud/comptes/{sub}/revocation`, `/aud/revues/{campagne}`, `/aud/revues/{campagne}/{sub}` (`auth/routes.py`).
+**Routes du contrat `docs/contrats/api.md` qui n'existent PAS** : `/mes-acces`, `/mes-questions`, `/aud/journal`, `/aud/journal/verification`, `/aud/refus`, `/aud/alertes-inference`, `/aud/exports`, `/aud/optimiseur/front|choix`, tout `/mkt/*`.
+
+**Décisions validées (ne pas rediscuter)**
+1. **Nouvelle route `POST /requete`** : prend une requête sémantique JSON déjà formée et passe par la même chaîne que `/ask` (validation, PDP, compilation, contrôle du SQL, anti-inférence, audit) **sans le LLM n° 1**. Raison : un tableau de bord ne doit pas dépendre d'un LLM lent ou arrêté. À ajouter au contrat `api.md` dans le même commit.
+2. **Ordre modifié** par rapport à l'ADR 0020 (DIR, MKT, AUD, PRD, DAT) : **DIR, AUD, PRD, DAT, puis MKT en dernier** (MKT demande `/mkt/*`, les exports à double validation et les questions ouvertes 7 et 12 du rapport). Si le temps manque : « trois familles bien faites » = DIR, AUD, PRD. À consigner dans l'ADR 0020.
+3. Next.js 14 (celui de l'ADR), TypeScript, Tailwind, shadcn/ui, TanStack Query, ECharts. **Proxy `/api/*` de Next vers FastAPI** (cookies `HttpOnly` sans CORS), middleware qui vérifie le jeton avec le JWKS, jamais de `localStorage`, sélecteur de profils seulement si `SGA_ENV=dev`. Le front ne tourne pas dans Docker (budget mémoire), `npm run dev`.
+
+**Découpage (un commit par sous-étape, suite verte à chaque fois, accord avant fusion, ne rien pousser)**
+- **P9.0 backend minimal** : `/mes-acces`, `/mes-questions`, `POST /requete`, tests (purs 100 % et intégration).
+- **P9.1 socle** : projet Next, proxy, connexion et sélecteur dev, middleware JWKS, mise en page par famille (une couleur par famille), panneau Copilot, état du LLM, Mes accès, refus avec « Pourquoi ? » (champ `reference` de `/ask`, voir api.md section 4), signalement des groupes masqués, accueil par poste.
+- **P9.2 DIR** : tableau de bord (KPI), carte par wilaya, comparatifs, flux mensuels, export PDF.
+- **P9.3 AUD** : d'abord les routes manquantes (`/aud/journal`, `/aud/journal/verification`, `/aud/refus`, `/aud/alertes-inference`, `/aud/optimiseur/front` qui lit `reports/phase7_front.json` selon `docs/contrats/front.schema.json`), puis les pages : journal et chaîne, refus par motif, alertes, comptes et révocation, revue des accès, front de Pareto.
+- **P9.4 PRD puis DAT** : fiche produit, potentiel, ventes croisées ; explorateur pseudonymisé sans bouton d'export.
+- **P9.5 MKT** : `/mkt/*` et pages (en dernier).
+- **P9.6 qualité** : format algérien (DZD, `jj/mm/aaaa`), badges de sensibilité, accessibilité, états vides, Playwright en mode `mock` (connexion, une question par famille, un refus, une révocation).
+**Critère de fin** : une démonstration de bout en bout par famille, en mode `mock` puis `remote`.
+
+**À savoir avant de coder** : le contrat de réponse de `/ask` est dans `docs/contrats/api.md` section 4 (`statut` ok, refus ou erreur ; `outil` donnees ou document ; `reference` sur les refus ; `groupes_masques`). Les graphiques sont déjà fabriqués par le serveur (`option_echarts`) : le front ne fait que les afficher. L'image Docker de l'API est périmée (`docker compose -p sga-v2 --env-file ..\.env --profile light up -d --build api`) ; le mot de passe Neo4j est `SGA_NEO4J_PASSWORD` dans `.env`. Le seuil de similarité du RAG (0,70) reste à décider avec l'encadrante. Les pièges de P8 (OneDrive, `--no-sync`, CRLF, jamais `ruff format` sur tout `src`) restent valables pour le backend.
+
+**Pour reprendre** : (1) lire ce bloc, `CLAUDE.md`, `docs/PLAN_REFONTE_V2.md` (P9), l'ADR 0020, `docs/contrats/api.md` et `jeton.md` ; (2) `git status` (propre) et `git log --oneline | head -3` (attendu : le commit de ce checkpoint, puis `afdb1cd`, sur `main`) ; (3) créer la branche et commencer par P9.0 ; (4) finir chaque sous-étape par les commandes pour la lancer et la tester sur son PC (règle de l'utilisateur).
 
 ## P8.6 faite : P8 terminée et fusionnée dans `main` (33b4d56, avance rapide, rien poussé)
 
@@ -196,8 +222,8 @@ Suite de l'optimiseur : 79 tests verts, 100 % de branches sur `sga.optimiseur`, 
 | **P5** | Client LLM mock/local/remote, embeddings | fait | `65779a1` |
 | **P6** | Couche sémantique et nouveau pipeline | **fait** sur `refonte/p6-semantique`, à fusionner (voir section 0) | P6.1 : `c35335c` ; P6.8 : voir `git log` |
 | P7 | Optimiseur NSGA-II de la matrice | **fait**, fusionné dans `main` | P7.5 : `5ed1ca3` ; P7.6 : `ba748a3` |
-| P8 | RAG recâblé | **en cours** sur `refonte/p8-rag` : P8.1 et P8.2 faites, reprise à P8.3 | P8.1 : `db0df8b` ; P8.2 : `44dbb55` |
-| P9 | Frontend par famille | à faire | |
+| P8 | RAG recâblé | **fait**, fusionné dans `main` | P8.1 : `db0df8b` ; P8.6 : `33b4d56` |
+| P9 | Frontend par famille | **plan validé** (2026-12-19), à commencer par P9.0 | voir « REPRISE : P9 » |
 | P10 | Mesures et rapport | à faire | |
 
 - **Dépôt** : `C:\Users\amelr\OneDrive\Desktop\projet\pfe-copie`. Branche `main` = P5 incluse ; travail en cours sur `refonte/p6-semantique`.
