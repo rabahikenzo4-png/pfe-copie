@@ -61,6 +61,16 @@ class Evaluateur:
             for f in FAMILLES for g in regles[f]
         )  # fmt: skip
 
+    @property
+    def exposition_max(self) -> float:
+        """Exposition de la matrice la plus ouverte (chaque gène à son mode le plus exposé)."""
+        return self.exposition(self.espace.modes(self.espace.bornes))
+
+    @property
+    def complexite_max(self) -> int:
+        """Majorant de la complexité : au plus 3 exceptions par groupe (un mode majoritaire)."""
+        return (len(FAMILLES) - 1) * len(self.espace.groupes) + self._complexite_fixe
+
     def exposition(self, modes: Mapping[str, Mapping[str, Mode]]) -> float:
         return float(sum(
             self._poids_cellule[g] * POIDS_MODE[m] + self._surpoids[f, g]

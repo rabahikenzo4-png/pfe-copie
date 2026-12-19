@@ -29,6 +29,9 @@ from sga.optimiseur.objectifs import Evaluateur, Objectifs
 SEED = 42
 TAILLE_POPULATION = 100
 GENERATIONS = 200
+# Réglage retenu sur des essais (graines 42 et 1) : ~3 gènes mutés par individu, eta 10.
+# Avec 1 gène (pymoo par défaut), le front est un peu moins bon que celui du glouton.
+MUTATIONS_PAR_INDIVIDU = 3
 
 
 @dataclass(frozen=True)
@@ -113,7 +116,12 @@ def executer(
         pop_size=population,
         sampling=depart,
         crossover=SBX(prob=0.9, eta=15, vtype=float, repair=RoundingRepair()),
-        mutation=PM(prob=1.0 / probleme.n_var, eta=20, vtype=float, repair=RoundingRepair()),
+        mutation=PM(
+            prob=MUTATIONS_PAR_INDIVIDU / probleme.n_var,
+            eta=10,
+            vtype=float,
+            repair=RoundingRepair(),
+        ),
         eliminate_duplicates=True,
     )
 
