@@ -10,7 +10,7 @@ Des vecteurs tous identiques sont refusés.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Literal
+from typing import Literal, Protocol
 
 import httpx
 
@@ -19,6 +19,14 @@ from sga.llm.client import LlmError, OllamaSettings
 EMBEDDING_DIM = 768
 # nomic-embed-text attend un préfixe de tâche différent pour les documents et les requêtes.
 PREFIX = {"document": "search_document: ", "query": "search_query: "}
+
+
+class Embedder(Protocol):
+    model: str  # nom du modèle d'embedding, stocké avec chaque vecteur
+
+    def embed(
+        self, texts: Sequence[str], kind: Literal["document", "query"]
+    ) -> list[list[float]]: ...
 
 
 class OllamaEmbedder:

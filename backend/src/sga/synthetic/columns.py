@@ -1,8 +1,8 @@
 """Dictionnaire strict des 39 variables (cahier des charges, section 5).
 
 Source unique de vérité : colonnes `snake_case`, libellés métiers, type, sensibilité.
-Les 27 premières variables sont dans `dim_clients`, les 12 dernières (flux T1) sont pivotées
-depuis `fact_flux_mensuels` par la vue `v_clients_39_vars`.
+Les 27 premières variables sont les variables fixes du client, les 12 dernières (flux T1) sont
+issues de la table longue des flux mensuels. Le schéma de la base est `core`/`ref` (P1).
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 HAUTE, MOYENNE, FAIBLE = "Haute", "Moyenne", "Faible"
+# Tables sources du dictionnaire des données (nom d'origine, conservé dans `Column.table`).
 DIM_TABLE, FLUX_TABLE = "dim_clients", "fact_flux_mensuels"
 
 
@@ -110,7 +111,7 @@ COLUMN_NAMES = [c.name for c in COLUMNS]
 BINARY_COLUMNS = [c.name for c in COLUMNS if c.kind == "Binaire"]
 SCORE_COLUMNS = [c.name for c in COLUMNS if c.name.startswith("score_")]
 
-# Colonnes de la table longue `fact_flux_mensuels`.
+# Colonnes de la table longue des flux mensuels (source du jeu synthétique).
 FLUX_TABLE_COLUMNS = ["radical", "mois", "debit", "freq_debit", "credit", "freq_credit"]
 
 assert len(COLUMNS) == 39 and len(DIM_COLUMNS) == 27 and len(FLUX_T1_COLUMNS) == 12

@@ -9,13 +9,13 @@ import pytest
 
 from sga.connexions import connexion, pool
 from sga.securite.admission import GardeInference, HistoriqueMemoire
+from sga.securite.groupes import DIFFERENCE, OK, UNAVAILABLE, make_group
 from sga.securite.historique_pg import (
     HistoriquePg,
     SourceGroupesPg,
     bits_vers_octets,
     octets_vers_bits,
 )
-from sga.tools.inference import DIFFERENCE, OK, UNAVAILABLE, make_group
 
 pytestmark = pytest.mark.integration
 

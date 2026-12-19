@@ -17,7 +17,7 @@ from typing import Any
 import psycopg
 
 from sga.connexions import connexion
-from sga.tools.inference import Group, StoredGroup, make_group
+from sga.securite.groupes import Group, StoredGroup, make_group
 
 _LIRE = (
     "SELECT bits, taille, audit_seq FROM securite.groupe_publie "
@@ -79,7 +79,7 @@ class HistoriquePg:
 class SourceGroupesPg:
     """Exécute `groups_sql` (une ligne par groupe : le tableau des rangs `securite.client_index`)
     sous le rôle `sga_inference`, en lecture seule, avec `statement_timeout`. Remplace
-    `tools.inference_pg.PgGroupSource` (une connexion par appel) sur le nouveau schéma."""
+    l'ancien `PgGroupSource` (une connexion par appel) sur le nouveau schéma."""
 
     def __init__(self, dsn: str, *, role: str | None = None, timeout_ms: int = 5000) -> None:
         self.dsn, self.role, self.timeout_ms = dsn, role, timeout_ms

@@ -3,30 +3,19 @@ from datetime import UTC, datetime
 
 import pytest
 
-from sga.iam.jwt import AuthError
-from sga.iam.models import Mls, Role
+from sga.iam.jwt import AuthError, _parse_valid_until
 
-from .conftest import PROFILS, make_claims, make_token
-
-
-@pytest.mark.parametrize("role", list(PROFILS))
-def test_jeton_valide_pour_chacun_des_5_profils(verifier, keys, role):
-    ident = verifier.verify(make_token(keys.private, make_claims(role)))
-    direction, mls = PROFILS[role]
-    assert ident.role == Role(role) and ident.mls == Mls(mls)
-    assert ident.direction == direction and ident.username == "alice"
-    assert ident.valid_until is None
+from .conftest import make_claims, make_token
 
 
-def test_valid_until_lu(verifier, keys):
-    claims = make_claims(valid_until="2030-12-31T23:59:59Z")
-    ident = verifier.verify(make_token(keys.private, claims))
-    assert ident.valid_until == datetime(2030, 12, 31, 23, 59, 59, tzinfo=UTC)
+def test_jeton_valide_rend_les_claims(verifier, keys):
+    claims = verifier.verify_claims(make_token(keys.private, make_claims(famille="DIR")))
+    assert claims["sub"] == "u-1" and claims["famille"] == "DIR"
 
 
 def _refuse(verifier, token, reason):
     with pytest.raises(AuthError) as exc:
-        verifier.verify(token)
+        verifier.verify_claims(token)
     assert str(exc.value) == reason
 
 
@@ -42,7 +31,7 @@ def test_signature_falsifiee(verifier, keys):
 
 def test_payload_altere(verifier, keys):
     h, _p, s = make_token(keys.private).split(".")
-    forged = make_token(keys.private, make_claims("Auditeur_Interne")).split(".")[1]
+    forged = make_token(keys.private, make_claims(sub="u-2")).split(".")[1]
     _refuse(verifier, f"{h}.{forged}.{s}", "invalid_token")
 
 
@@ -66,21 +55,16 @@ def test_claims_standards_obligatoires(verifier, keys, claim):
     _refuse(verifier, make_token(keys.private, make_claims(**{claim: None})), "invalid_token")
 
 
-@pytest.mark.parametrize(
-    "over",
-    [
-        {"role": None}, {"mls": None}, {"direction": None},
-        {"role": "Directeur"}, {"mls": "Top-Secret"}, {"direction": ""},
-    ],
-)  # fmt: skip
-def test_claims_metier_invalides(verifier, keys, over):
-    _refuse(verifier, make_token(keys.private, make_claims(**over)), "invalid_claims")
-
-
-def test_valid_until_invalide(verifier, keys):
-    _refuse(verifier, make_token(keys.private, make_claims(valid_until="demain")),
-            "invalid_valid_until")  # fmt: skip
-
-
 def test_jeton_malforme(verifier):
     _refuse(verifier, "pas.un.jwt", "malformed_token")
+
+
+def test_valid_until():
+    assert _parse_valid_until(None) is None
+    assert _parse_valid_until("2030-12-31T23:59:59Z") == datetime(
+        2030, 12, 31, 23, 59, 59, tzinfo=UTC
+    )
+    assert _parse_valid_until("2030-12-31T23:59:59").tzinfo is UTC
+    for bad in ("demain", 12):
+        with pytest.raises(AuthError, match="invalid_valid_until"):
+            _parse_valid_until(bad)

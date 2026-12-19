@@ -4,7 +4,10 @@ import pytest
 
 import sga
 
-MODULES = ["pdp", "pep", "llm", "iam", "graph", "optimizer", "tools", "audit", "synthetic"]
+MODULES = [
+    "pdp", "pep", "llm", "iam", "graph", "tools", "audit", "synthetic", "auth", "securite",
+    "semantique",
+]  # fmt: skip
 
 
 def test_version():

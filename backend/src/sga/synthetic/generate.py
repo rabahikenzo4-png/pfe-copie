@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from sga.synthetic import SEED
-from sga.synthetic.columns import DIM_NAMES, DIM_TABLE, FLUX_TABLE, FLUX_TABLE_COLUMNS
+from sga.synthetic.columns import DIM_NAMES, FLUX_TABLE_COLUMNS
 from sga.synthetic.domains import (
     AGE_MAX,
     AGE_MIN,
@@ -36,8 +36,8 @@ _AGENCE_WILAYAS = np.array(AGENCE_WILAYAS)
 
 @dataclass(frozen=True)
 class Dataset:
-    clients: dict[str, np.ndarray]  # dim_clients (27 colonnes)
-    flux: dict[str, np.ndarray]  # fact_flux_mensuels (format long, n * 12 lignes)
+    clients: dict[str, np.ndarray]  # variables fixes (27 colonnes)
+    flux: dict[str, np.ndarray]  # flux mensuels (format long, n * 12 lignes)
 
 
 def _bern(rng: np.random.Generator, p, n: int) -> np.ndarray:
@@ -170,27 +170,6 @@ def copy_rows(cur, table: str, data: dict[str, np.ndarray]) -> None:
             copy.write_row(row)
 
 
-def load(ds: Dataset, dsn: str, truncate: bool = False) -> bool:
-    """Charge PostgreSQL. Retourne False si la base est déjà peuplée."""
-    import psycopg
-
-    with psycopg.connect(dsn) as conn:
-        try:
-            with conn.cursor() as cur:
-                if truncate:
-                    cur.execute(f"TRUNCATE {FLUX_TABLE}, {DIM_TABLE}")
-                copy_rows(cur, DIM_TABLE, ds.clients)
-                copy_rows(cur, FLUX_TABLE, ds.flux)
-        except psycopg.errors.UniqueViolation:
-            conn.rollback()
-            loaded = False
-        else:
-            loaded = True
-        # Index dense des clients (anti-inférence, ADR 0010) : idempotent, appelé dans les deux cas.
-        conn.execute("SELECT refresh_client_index()")
-    return loaded
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m sga.synthetic.generate")
     ap.add_argument("--seed", type=int, default=SEED)
@@ -198,10 +177,6 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dsn", default=os.environ.get("SGA_LOADER_DSN"))
     ap.add_argument("--dry-run", action="store_true", help="génère et affiche le hash, sans DB")
     ap.add_argument("--truncate", action="store_true", help="vide les tables avant chargement")
-    ap.add_argument(
-        "--schema", choices=["ancien", "normalise", "tous"], default="tous",
-        help="schéma à charger : l'ancien (jusqu'à P6), le normalisé (core) ou les deux",
-    )  # fmt: skip
     args = ap.parse_args(argv)
     from sga.synthetic.normalise import load_normalise, normalise_hash, normaliser
 
@@ -214,15 +189,10 @@ def main(argv: list[str] | None = None) -> int:
     if not args.dsn:
         print("DSN manquant : --dsn ou SGA_LOADER_DSN", file=sys.stderr)
         return 2
-    for schema, charger, jeu in (
-        ("ancien", load, ds), ("normalise", load_normalise, ds_n)
-    ):  # fmt: skip
-        if args.schema not in (schema, "tous"):
-            continue
-        if charger(jeu, args.dsn, args.truncate):
-            print(f"chargement terminé ({schema})")
-        else:
-            print(f"base déjà peuplée ({schema} ; utiliser --truncate pour recharger)")
+    if load_normalise(ds_n, args.dsn, args.truncate):
+        print("chargement terminé")
+    else:
+        print("base déjà peuplée (utiliser --truncate pour recharger)")
     return 0
 
 

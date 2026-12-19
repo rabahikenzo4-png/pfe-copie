@@ -1,4 +1,3 @@
-import json
 import re
 from concurrent.futures import ThreadPoolExecutor
 
@@ -8,11 +7,6 @@ import pytest
 from sga.audit.__main__ import main
 from sga.audit.chain import GENESIS, compute_hash, verify_chain
 from sga.audit.store import PgAuditStore
-from sga.iam.models import Role
-from sga.pdp import decide_fast
-from sga.pep.gateway import GovernanceGateway
-
-from ..pdp.helpers import req
 
 pytestmark = pytest.mark.integration
 
@@ -178,23 +172,6 @@ def test_ecritures_concurrentes_sans_bifurcation(db):
     assert seqs == list(range(1, 41))
     r = verify(db)
     assert r.ok and r.entries == 40
-
-
-def test_passerelle_une_decision_une_entree_chainee_en_base(db):
-    gw = GovernanceGateway(PgAuditStore(db), decider=decide_fast)
-    am, ds = Role.ANALYSTE_MARKETING, Role.DATA_SCIENTIST
-    results = [
-        gw.evaluate(req(am, ["libelle_segment"])),
-        gw.evaluate(req(ds, ["radical", "age"], aggregated=False)),
-        gw.evaluate(req(am, ["debit_janv"], aggregated=False)),
-        gw.evaluate(req(Role.DATA_ENGINEER, ["age"])),
-    ]
-    entries = list(PgAuditStore(db).entries())
-    assert len(entries) == 4 and [e.seq for e in entries] == [g.audit_seq for g in results]
-    assert [json.loads(e.payload)["decision"]["verdict"] for e in entries] == [
-        "GRANTED", "GRANTED_WITH_MASKING", "DENIED", "DENIED",
-    ]  # fmt: skip
-    assert verify(db).ok
 
 
 def test_commande_audit_verify(db, capsys):

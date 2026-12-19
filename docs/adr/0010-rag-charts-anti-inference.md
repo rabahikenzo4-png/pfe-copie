@@ -1,6 +1,6 @@
 # ADR 0010 — RAG sécurisé, graphiques et anti-inférence (Phase 7)
 
-**Statut :** accepté (Phase 7) ; partiellement remplacé par les ADR 0013, 0015, 0016, 0018 (refonte). Cette version consigne les décisions déjà appliquées dans le code
+**Statut :** accepté (Phase 7) ; partiellement remplacé par les ADR 0013, 0015, 0016, 0018 (refonte). Le détecteur, le RAG et `sql_guard` décrits ici sont supprimés depuis P6.8 ; seul le code pur de la règle `0 < |A Δ B| < k` subsiste (`sga.securite.groupes`). Cette version consigne les décisions déjà appliquées dans le code
 (`inference_ok`, détecteur d'inférence, RAG, graphiques, routage).
 
 ## Décision 1 — `inference_ok` : obligatoire, jamais de valeur par défaut

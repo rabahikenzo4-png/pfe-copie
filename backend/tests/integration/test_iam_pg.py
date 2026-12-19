@@ -1,6 +1,6 @@
 """Schéma `iam` sur PostgreSQL : contraintes, droits de sga_auth, chargeur, parcours complet."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import psycopg
 import pytest
@@ -162,7 +162,6 @@ def test_sga_auth_n_a_aucun_droit_hors_du_schema_iam(pg):
         "SELECT * FROM copilot.client_360",
         "SELECT * FROM ref.wilaya",
         "SELECT * FROM audit_log",
-        "SELECT * FROM v_clients_39_vars",
     ):
         refuse(pg, "sga_auth", sql)
 
@@ -219,7 +218,9 @@ def parcours(make_db, tmp_path):
     magasin = StockagePg(dsn)
     matrice = charger_matrice()
     souhaits, version = lire_utilisateurs()
-    t0 = datetime.now(UTC)
+    # Dans le passé : `definir_mot_de_passe` révoque à `t0` et un jeton émis dans la même seconde
+    # est refusé (`iat <= coupure`, règle volontaire). Sans ce décalage, le test était instable.
+    t0 = datetime.now(UTC) - timedelta(seconds=5)
     appliquer(planifier(souhaits, [], matrice, version, t0), magasin, t0)
     for sub in ("u-mkt-01", "u-aud-01", "u-aud-02"):
         magasin.definir_mot_de_passe(sub, hacher(MOT_DE_PASSE), t0)
@@ -249,7 +250,8 @@ def test_connexion_revocation_et_journal_sur_postgresql(parcours):
     client, magasin, audit = parcours
     r = client.post("/auth/connexion", json={"login": "l.bouzid", "mot_de_passe": MOT_DE_PASSE})
     assert r.status_code == 204
-    assert client.get("/moi").json()["famille"] == "MKT"
+    moi = client.get("/moi")
+    assert moi.json().get("famille") == "MKT", (moi.status_code, moi.json())
     assert (
         client.post(
             "/auth/connexion", json={"login": "l.bouzid", "mot_de_passe": "faux faux faux"}

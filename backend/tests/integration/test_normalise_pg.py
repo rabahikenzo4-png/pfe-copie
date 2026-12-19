@@ -107,34 +107,6 @@ def test_effectifs(pg):
     assert un(pg, "SELECT count(*) FROM ref.produit") == 11
 
 
-# --- Fidélité à l'ancien schéma ------------------------------------------------------------
-def test_la_nouvelle_vue_reproduit_l_ancienne_ligne_a_ligne(pg):
-    ecarts = pg.execute(
-        """SELECT count(*) FILTER (WHERE v.age <> n.age OR v.code_agence <> n.code_agence
-                                   OR v.date_entree_relation <> n.date_entree_relation),
-                  count(*) FILTER (WHERE v.libelle_segment <> n.segment
-                                   OR v.libelle_profil_sga <> n.categorie_client),
-                  count(*) FILTER (WHERE (v.top_client_actif = 1) <> n.top_client_actif
-                                   OR (v.top_csm = 1) <> n.top_csm
-                                   OR (v.top_engagement = 1) <> n.top_engagement),
-                  count(*) FILTER (WHERE (v.top_epargne = 1) <> n.top_epargne
-                                   OR (v.pack = 1) <> n.pack OR (v.appli = 1) <> n.appli
-                                   OR (v.credit_moto = 1) <> n.credit_moto
-                                   OR (v.cpt_ccp_128 = 1) <> n.cpt_ccp_128),
-                  count(*) FILTER (WHERE v.score_attrition <> n.score_attrition
-                                   OR v.score_appetence_ppo <> n.score_appetence_ppo),
-                  count(*) FILTER (WHERE v.debit_janv <> n.debit_janv
-                                   OR v.freq_debit_fev <> n.freq_debit_fev
-                                   OR v.credit_mars <> n.credit_mars
-                                   OR v.freq_credit_mars <> n.freq_credit_mars),
-                  count(*)
-             FROM v_clients_39_vars v
-             JOIN core.client_identite i USING (radical)
-             JOIN copilot.client_360 n USING (id_client)"""
-    ).fetchone()
-    assert ecarts == (0, 0, 0, 0, 0, 0, N)
-
-
 def test_wilaya_du_client_differe_parfois_de_celle_de_l_agence(pg):
     differents = un(
         pg,
@@ -192,6 +164,12 @@ def test_le_lecteur_lit_la_vue_et_les_tables_du_modele_mais_jamais_le_radical(pg
     for role in ("sga_app_reader", "sga_inference"):
         refuse(pg, role, "INSERT INTO ref.wilaya VALUES (999, 'x')")
         refuse(pg, role, "UPDATE core.client SET age = 30")
+
+
+def test_ingenieur_donnees_et_auditeur_sans_acces_aux_donnees_clients(pg):
+    for role in ("sga_data_engineer", "sga_auditor"):
+        for table in ("core.client", "core.client_identite", "copilot.client_360", "ref.wilaya"):
+            refuse(pg, role, f"SELECT * FROM {table}")
 
 
 def test_le_chargeur_ecrit_sans_lire_et_rafraichit_sans_acceder(pg):

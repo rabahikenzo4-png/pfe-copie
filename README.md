@@ -65,7 +65,7 @@ cd backend
 uv run pytest; uv run lint-imports; uv run ruff check .
 ```
 
-`pytest` impose 100 % de couverture de branches sur `sga.pdp` et `sga.tools.sql_guard`.
+`pytest` impose 100 % de couverture de branches sur `sga.pdp`, `sga.securite.*`, `sga.semantique` et les modules purs listés dans `pyproject.toml`.
 Les tests d'intégration (PostgreSQL, Neo4j) s'activent avec `SGA_TEST_DSN` et `SGA_TEST_NEO4J_URI` ;
 sans elles ils sont ignorés.
 

@@ -1,6 +1,6 @@
 """Admission anti-inférence : vérification ET enregistrement dans une seule transaction (D5).
 
-L'ancien détecteur (`sga.tools.inference`) vérifiait, puis, bien plus tard, enregistrait : deux
+L'ancien détecteur (supprimé en P6.8) vérifiait, puis, bien plus tard, enregistrait : deux
 requêtes simultanées d'un même utilisateur pouvaient chacune passer la vérification avant que
 l'autre ne soit enregistrée, et former ensemble une attaque par différence. Ici, `admettre`
 - calcule les groupes de résultat (lecture seule, sans verrou) ;
@@ -26,7 +26,7 @@ from contextlib import AbstractContextManager, contextmanager
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
-from sga.tools.inference import (
+from sga.securite.groupes import (
     DEFAULT_RETENTION,
     DIFFERENCE,
     OK,

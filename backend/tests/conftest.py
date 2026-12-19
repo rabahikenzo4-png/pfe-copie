@@ -10,15 +10,6 @@ from sga.iam.jwt import DEFAULT_AUDIENCE, DEFAULT_ISSUER, JwtVerifier, OidcSetti
 ISSUER = DEFAULT_ISSUER
 AUDIENCE = DEFAULT_AUDIENCE
 
-PROFILS = {
-    "Analyste_Marketing": ("Pôle Commercial Retail & Marketing", "Confidentiel-Métier"),
-    "Data_Scientist": ("Pôle Commercial Retail & Marketing", "Restreint-Analytique"),
-    "Product_Owner": ("Pôle Commercial Retail & Marketing", "Confidentiel-Métier (Agrégé)"),
-    "Data_Engineer": ("Pôle Support & Opérations — DSI / Data Office", "Technique-Admin"),
-    "Auditeur_Interne": ("Direction de l'Audit / Direction Conformité", "Audit-Global"),
-}
-
-
 @dataclass
 class Keys:
     private: rsa.RSAPrivateKey
@@ -41,12 +32,11 @@ def verifier(keys) -> JwtVerifier:
     return JwtVerifier(settings, key_provider=lambda _token: keys.public)
 
 
-def make_claims(role="Analyste_Marketing", **over) -> dict:
-    direction, mls = PROFILS.get(role, ("Direction X", "Audit-Global"))
+def make_claims(**over) -> dict:
     now = int(time.time())
     claims = {
         "iss": ISSUER, "aud": AUDIENCE, "sub": "u-1", "preferred_username": "alice",
-        "iat": now, "exp": now + 300, "role": role, "direction": direction, "mls": mls,
+        "iat": now, "exp": now + 300,
     }  # fmt: skip
     claims.update(over)
     return {k: v for k, v in claims.items() if v is not None}
@@ -54,20 +44,3 @@ def make_claims(role="Analyste_Marketing", **over) -> dict:
 
 def make_token(key, claims=None, algorithm="RS256", **headers) -> str:
     return pyjwt.encode(claims or make_claims(), key, algorithm=algorithm, headers=headers or None)
-
-
-class NullRevocations:
-    """Registre de révocation neutre (tests qui ne portent pas sur la révocation, Phase 8)."""
-
-    def revoked_before(self, sub):
-        return None
-
-
-@pytest.fixture(autouse=True)
-def _registre_de_revocation_neutre():
-    from sga.main import app
-    from sga.pep.entry import get_revocations
-
-    app.dependency_overrides[get_revocations] = lambda: NullRevocations()
-    yield
-    app.dependency_overrides.pop(get_revocations, None)

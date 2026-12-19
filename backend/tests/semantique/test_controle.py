@@ -180,7 +180,7 @@ def test_rang_positionnel_refuse(base, modele):
 # --- relations, alias, colonnes ----------------------------------------------------------------
 def test_relation_non_declaree(base, modele):
     refus(muter(base, "ref.segment", "core.client_identite"), modele, "relation_non_declaree")
-    refus(muter(base, "ref.segment", "public.dim_clients"), modele, "relation_non_declaree")
+    refus(muter(base, "ref.segment", "public.table_inconnue"), modele, "relation_non_declaree")
     sans = tuple(r for r in base.relations if r != "ref.segment")
     e = refus(replace(base, relations=sans), modele, "relation_non_declaree")
     assert "hors de la compilation" in e.detail

@@ -8,9 +8,9 @@ import pytest
 
 INIT = Path(__file__).resolve().parents[3] / "infra" / "postgres" / "init"
 SQL_FILES = [
-    "01_schema.sql", "02_view.sql", "03_roles.sql", "04_ref_colonnes.sql", "06_audit.sql",
-    "07_rag_inference.sql", "09_schema_normalise.sql", "10_ref_donnees.sql", "11_client_360.sql",
-    "12_iam.sql", "13_securite.sql", "14_lecture_semantique.sql",
+    "00_extensions.sql", "03_roles.sql", "06_audit.sql", "09_schema_normalise.sql",
+    "10_ref_donnees.sql", "11_client_360.sql", "12_iam.sql", "13_securite.sql",
+    "14_lecture_semantique.sql",
 ]  # fmt: skip
 N = 300
 
@@ -40,12 +40,10 @@ def _create_db(admin_dsn: str, load_data: bool):
         for f in SQL_FILES:
             conn.execute((INIT / f).read_text(encoding="utf-8"))
     if load_data:
-        from sga.synthetic.generate import generate, load
+        from sga.synthetic.generate import generate
         from sga.synthetic.normalise import load_normalise, normaliser
 
-        ds = generate(N, 42)
-        assert load(ds, test_dsn)
-        assert load_normalise(normaliser(ds), test_dsn)
+        assert load_normalise(normaliser(generate(N, 42)), test_dsn)
     return name, test_dsn
 
 

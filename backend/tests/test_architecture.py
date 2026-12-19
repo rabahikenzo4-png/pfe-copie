@@ -9,7 +9,8 @@ import pytest
 
 BACKEND = Path(__file__).resolve().parents[1]
 PDP_DIR = BACKEND / "src" / "sga" / "pdp"
-OPTIMIZER_DIR = BACKEND / "src" / "sga" / "optimizer"
+SECURITE_DIR = BACKEND / "src" / "sga" / "securite"
+SEMANTIQUE_DIR = BACKEND / "src" / "sga" / "semantique"
 FORBIDDEN = {
     "sga.llm", "ollama", "openai", "anthropic", "langchain", "langchain_core",
     "litellm", "transformers", "llama_cpp",
@@ -30,19 +31,13 @@ def _is_forbidden(module: str) -> bool:
     return any(module == f or module.startswith(f + ".") for f in FORBIDDEN)
 
 
-TOOLS_FILES = [
-    BACKEND / "src" / "sga" / "tools" / "sql_guard.py",
-    BACKEND / "src" / "sga" / "tools" / "executor.py",
-    BACKEND / "src" / "sga" / "tools" / "inference.py",
-    BACKEND / "src" / "sga" / "tools" / "chart.py",
-    BACKEND / "src" / "sga" / "tools" / "rag.py",
-]
+CHART = BACKEND / "src" / "sga" / "tools" / "chart.py"
 
 
 @pytest.mark.parametrize(
     "package_dir",
-    [PDP_DIR, OPTIMIZER_DIR, *TOOLS_FILES],
-    ids=["pdp", "optimizer", "guard", "exec", "inference", "chart", "rag"],
+    [PDP_DIR, SECURITE_DIR, SEMANTIQUE_DIR, CHART],
+    ids=["pdp", "securite", "semantique", "chart"],
 )
 def test_decision_sans_import_llm_ast(package_dir):
     files = list(package_dir.rglob("*.py")) if package_dir.is_dir() else [package_dir]

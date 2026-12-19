@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from sga.securite.admission import GardeInference, HistoriqueMemoire
-from sga.tools.inference import DIFFERENCE, OK, UNAVAILABLE, make_group
+from sga.securite.groupes import DIFFERENCE, OK, UNAVAILABLE, make_group
 
 T0 = datetime(2026, 12, 18, 12, 0, tzinfo=UTC)
 K = 15

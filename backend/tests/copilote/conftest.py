@@ -13,8 +13,8 @@ from sga.pdp.acces import Moteur, Principal, charger_matrice
 from sga.pep.copilote.copilote import Copilote
 from sga.policy.catalogue import charger_catalogue
 from sga.securite.admission import GardeInference, HistoriqueMemoire
+from sga.securite.groupes import make_group
 from sga.semantique.modele import charger_modele
-from sga.tools.inference import make_group
 
 NOW = datetime(2026, 12, 18, 12, 0, tzinfo=UTC)
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "llm"

@@ -15,10 +15,10 @@ Référence : `cahier_des_charges_et_architecture_technique_pfe_sga.md`, **tel q
 5. **k-anonymat : k = 15.**
 6. **Aucun secret par défaut.** `sga.settings` refuse de démarrer sans secret valide ; `.env` hors Git
    (`uv run python -m sga.settings init`). Pseudonyme du radical = HMAC-SHA256 (`SGA_PSEUDO_HMAC_KEY`).
-7. **MIN/MAX interdits sur les colonnes « agrégat seul »** (`extremum_not_allowed`).
+7. **MIN/MAX interdits sur les colonnes « agrégat seul »** : le contrôle du SQL compilé refuse tout MIN et tout MAX (`extremum_interdit`).
 
 ## Reprise d'une session : lire d'abord `docs/CHECKPOINT.md`
-Il donne l'état réel (P0 à P5 faites, **P6 en cours, P6.7 faite : lire la section 0**), l'environnement, les pièges, les règles suivies et les questions ouvertes.
+Il donne l'état réel (P0 à P5 faites, **P6 : P6.8 faite, reste la fusion dans `main`**), l'environnement, les pièges, les règles suivies et les questions ouvertes.
 
 ## Méthode de travail
 - **Refonte v2 en cours (2026-12-18)** : suivre `docs/PLAN_REFONTE_V2.md` (phases P0 à P10, dépendances partie 4)
@@ -41,14 +41,14 @@ Il donne l'état réel (P0 à P5 faites, **P6 en cours, P6.7 faite : lire la sec
 
 ## Structure
 ```
-backend/src/sga/{pdp,pep,llm,iam,graph,optimizer,tools,audit,synthetic}/
+backend/src/sga/{pdp,pep,llm,iam,auth,graph,semantique,securite,tools,audit,synthetic,policy}/
 backend/tests/          frontend/          infra/{postgres/init,neo4j/seed}/
 policy/{schemas,exemples}/   semantic/   docs/{adr,contrats}/   .github/workflows/ci.yml
 ```
 
 ## Commandes
 - Tests / archi / lint : `cd backend; uv run pytest; uv run lint-imports; uv run ruff check .`
-- `pytest` impose 100 % de couverture de branches sur `sga.pdp` et `sga.tools.sql_guard` ; ajouter
+- `pytest` impose 100 % de couverture de branches sur `sga.pdp`, `sga.securite.*`, `sga.semantique` et les modules purs listés dans `pyproject.toml` ; ajouter
   `--no-cov` pour un lancement partiel.
 - Benchmark P6.7 (PostgreSQL et Neo4j requis, LLM `mock` par défaut) : `SGA_TEST_DSN=... SGA_TEST_NEO4J_URI=bolt://127.0.0.1:7687 SGA_NEO4J_PASSWORD=... uv run pytest tests/eval -q --no-cov` ;
   `SGA_EVAL_ADMIN_DSN=<DSN super-utilisateur de la vraie base>` pour les 50 000 clients ; `SGA_EVAL=1` pour le LLM réel (`SGA_EVAL_ENFORCE=1` impose précision ≥ 70 %). Rapport : `reports/phase6_eval.json`.

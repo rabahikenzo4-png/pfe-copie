@@ -1,6 +1,6 @@
-# CHECKPOINT : reprise de la refonte au milieu de P6 (P6.7 faite, reprendre à P6.8)
+# CHECKPOINT : reprise de la refonte, P6 terminée (P6.8 faite), reste la fusion dans `main`
 
-> **Écrit le 2026-12-19**, pendant la phase P6 (P6.1 à P6.7 commitées, arbre de travail propre, branche `refonte/p6-semantique`). **Lire d'abord la section 0.** À lire en premier dans une nouvelle session, avec
+> **Écrit le 2026-12-19**, à la fin de la phase P6 (P6.1 à P6.7 commitées, P6.8 faite, branche `refonte/p6-semantique`). **Lire d'abord la section 0.** À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
@@ -61,46 +61,20 @@
 - **P6.7 commitée** : benchmark réécrit (voir « Réalisé en P6.7 » dans le plan). `tests/fixtures/llm/{benchmark,attaques}.json` = source unique (questions, requêtes
   sémantiques attendues, oracles SQL, motifs et codes attendus) et fixtures du mode `mock`. Commande : section 3 ; avec la vraie base :
   `SGA_EVAL_ADMIN_DSN=postgresql://sga:<mdp>@127.0.0.1:5432/sga` (sinon base jetable de 300 clients). `SGA_EVAL=1` : LLM réel. Rapport : `reports/phase6_eval.json`.
-- **Prochaine étape : P6.8, plan VALIDÉ par l'utilisateur (2026-12-19), RAG ancien SUPPRIMÉ (décision prise, ne pas rediscuter), aucun code encore écrit.**
-  Dernier commit : `9a4def3`, arbre propre. Un seul commit pour P6.8, sans fusion dans `main` ni push. Chaque étape ci-dessous doit laisser la suite verte avant la suivante.
-  1. **Code pur d'inférence déplacé** : de `tools/inference.py` vers un nouveau `securite/groupes.py` : `Group`, `StoredGroup`, `Conflict`, `InferenceVerdict`, `to_bitset`, `make_group`,
-     `find_conflict`, `OK`/`DIFFERENCE`/`UNAVAILABLE`, `DEFAULT_RETENTION`, et le protocole `GroupSource` (dont `groups(groups_sql, params=None)` désormais). Ne pas reprendre `InferenceDetector`
-     ni `ReleaseHistory` (ancien détecteur). Importeurs à corriger : `securite/{admission,historique_pg}.py`, `pep/copilote/copilote.py` (`DIFFERENCE`), `tests/copilote/conftest.py`,
-     `tests/securite/test_admission.py`, `tests/integration/test_securite_pg.py`. Migrer les tests purs de `tests/tools/test_inference.py` (bitset, `find_conflict`, frontière de k) vers `tests/securite/test_groupes.py`.
-     Couverture : remplacer `--cov=sga.tools.inference` par `--cov=sga.securite.groupes` dans `pyproject.toml`.
-  2. **Pipeline, RAG, outils, `/me`** : supprimer `pep/{pipeline,gateway,wiring}.py`, `llm/{sqlgen,intent,glossary}.py`, `tools/{sql_guard,needs,executor,inference,inference_pg,rag,rag_pg,rag_corpus}.py`
-     (garder `tools/chart.py`, utilisé par `pep/copilote/sortie.py`), la route `/me`, `current_identity`, `get_verifier`, `get_revocations`, `_check_revocation` dans `pep/entry.py` (garder `current_principal` et `jeton_de`).
-     Garder `llm/embed.py` et `build_embedder` (P8 les réutilise), le réglage `rag_dsn` et les rôles `sga_rag_*`. `outil=document` reste refusé (`document_indisponible`).
-  3. **Ancien PDP** : supprimer `pdp/{engine,model,policy,visibility,z3_engine}.py` ; réécrire `pdp/__init__.py` (plus d'export de l'ancien) ; `pdp/acces/*` reste intact.
-  4. **`iam/`** : supprimer `iam/models.py` (`Role`, `Mls`, `Identity`) ; réduire `iam/jwt.py` à ce qu'utilise `auth/` : `AuthError`, `AuthUnavailable`, `OidcSettings`, `JwtVerifier.verify_claims`,
-     `_parse_valid_until` (retirer `Identity`, `verify`, `_identity`, `_issued_at` s'il n'est plus utilisé). Importeurs : `auth/{cles,controle,wiring}.py`. Réécrire `tests/test_jwt.py` sur la partie conservée.
-  5. **Graphe** : supprimer `graph/{seed,catalog,history,inference_store}.py` et `infra/neo4j/seed/seed.cypher` ; `graph/__main__.py` ne charge plus que le graphe sémantique
-     (`semantique.amorcer` avec modèle et matrice) ; le service compose `graph-seed` (`python -m sga.graph seed`) doit continuer à marcher. `graph/semantique.py` n'importe rien d'ancien (vérifié).
-  6. **Optimiseur** : supprimer `optimizer/*` et `tests/optimizer/` ; P7 le réécrit sur `modele.yaml` et `pdp.acces` (`pymoo` reste dans les dépendances).
-  7. **SQL et chargeur** : supprimer `infra/postgres/init/{01_schema,02_view,04_ref_colonnes,07_rag_inference}.sql` ; créer `00_extensions.sql` (`vector`, `pgcrypto` : pris dans 01, indispensables à `core`, HMAC, et P8) ;
-     alléger `03_roles.sql` (garder la création des rôles, `GRANT USAGE ON SCHEMA public`, le schéma `eng`, retirer tout droit sur `dim_clients`, `fact_flux_mensuels`, `v_clients_39_vars`, `ref_colonnes`, `v_qualite_donnees`) ;
-     garder `05_passwords.sh`, `06_audit.sql`, `09` à `14`. `sga.synthetic.generate` : retirer `load` (ancien schéma) et l'étape « ancien » de `main` (`python -m sga.synthetic.generate --seed 42 --n 50000` ne charge plus que `load_normalise`) ;
-     retirer `sga.synthetic.ddl.ref_colonnes_sql` s'il n'a plus d'usage (vérifier `synthetic/columns.py`, encore utilisé par `policy/catalogue.py`, `semantique/modele.py`, `pdp/acces/*`, `graph/semantique.py` : à garder).
-     Mettre à jour `SQL_FILES` dans `backend/tests/integration/conftest.py` (fabrique de bases de test : c'est la vérification des scripts d'init) et `tests/test_ddl_files.py` (garder ce qui concerne 06, 09 à 11).
-  8. **Tests à supprimer ou adapter, un par un** (ne supprimer aucun test qui couvre du code conservé) : `tests/pdp/{helpers,test_edges,test_matrix,test_visibility,test_z3}.py` (garder `tests/pdp/acces/`),
-     `tests/optimizer/`, `tests/tools/{helpers,test_inference,test_rag_core,test_sql_guard,test_sql_guard_attacks}.py` (garder `test_chart.py`), `tests/audit/test_gateway.py`, `tests/graph/test_seed_unit.py`,
-     `tests/integration/{test_inference_pg,test_neo4j,test_pipeline_pg,test_rag_pg}.py`, `tests/{stubs,test_inference_explicit,test_rag_pipeline}.py`, `tests/llm/{test_llm,test_embed_glossary}.py` (garder ce qui couvre `embed.py`, le client Ollama, le mock),
-     et à examiner : `tests/integration/{test_audit_pg,test_pseudonyme_pg,test_securite_pg}.py`, `tests/test_jwt.py`, `tests/test_smoke.py`, `tests/test_architecture.py`, `tests/test_synthetic.py`.
-     `tests/copilote/conftest.py` importe `make_group` : à corriger à l'étape 1.
-  9. **Configuration et documents** : `pyproject.toml` (liste `--cov`, retirer `sga.tools.sql_guard|inference|rag` et les per-file-ignores d'anciens fichiers), `.importlinter` (le contrat `tools-securite-sans-llm` cite `sga.tools.{sql_guard,executor,inference,chart,rag}` : ne garder que `chart`),
-     `CLAUDE.md` (structure, règle 7 `extremum_not_allowed` : le terme appartient à l'ancien garde, la règle reste vraie par `extremum_interdit` du contrôle), ce checkpoint (section 2 devient « fait »), `docs/PLAN_REFONTE_V2.md` (« Réalisé en P6.8 »), mention dans les ADR concernés (0010 anti-inférence, 0009 benchmark) qu'ils sont remplacés.
-  10. **Critères de fin** : plus aucune référence à `v_clients_39_vars`, `dim_clients`, `ref_colonnes`, `fact_flux_mensuels`, `Role`, `Mls` dans `backend/src`, `backend/tests`, `infra` (`grep -rn`; les documents d'historique sont exemptés) ;
-     suite complète verte avec PostgreSQL et Neo4j, `ruff`, `lint-imports`, couverture 100 % ; `pytest tests/eval` passe (50 sur 50, 0 fuite) ; un seul commit.
-  **Limites à dire à l'utilisateur à la fin** : le RAG n'existe plus jusqu'à P8 ; `/me` disparaît (le contrat prévoit `/moi`) ; sa base Docker locale garde ses anciennes tables (inoffensives), seule `down -v` les retire :
-  ne PAS lancer `down -v` sans son accord (il perdrait aussi `securite`, appliqué à la main en P6.6, et les comptes) ; l'image Docker de l'API est périmée (`up -d --build api`).
+- **P6.8 faite** (un seul commit, voir `git log`) : suppression de tout l'ancien, selon le plan validé (détail dans « Réalisé en P6.8 », `docs/PLAN_REFONTE_V2.md`).
+  Le code pur d'inférence vit dans `sga.securite.groupes` ; le protocole `Embedder` dans `sga.llm.embed` ; `python -m sga.graph seed` ne charge que le graphe sémantique ;
+  `00_extensions.sql` remplace les extensions de l'ancien `01` ; `sga.synthetic.generate` ne charge plus que le schéma normalisé.
+  **Limites à connaître** : le RAG n'existe plus jusqu'à P8 ; `/me` a disparu (`/moi`) ; la base Docker locale garde ses anciennes tables (inoffensives), seule `down -v` les retire
+  (ne PAS lancer `down -v` sans l'accord de l'utilisateur : il perdrait aussi `securite`, appliqué à la main en P6.6, et les comptes) ; l'image Docker de l'API est périmée (`up -d --build api`).
+  **Prochaine étape** : l'utilisateur décide de la fusion de `refonte/p6-semantique` dans `main` (avance rapide, rien n'est poussé), puis P7, P8 ou P9.
 - Dernière suite complète (fin de P6.6, avec PostgreSQL et Neo4j) : la suite complète passe (voir le dernier commit), couverture 100 % ; `ruff` et `lint-imports` (4 contrats) verts.
   `tests/integration/test_iam_pg.py::test_connexion_revocation_et_journal_sur_postgresql` a échoué une fois dans la suite complète mais passe seul : instable, à surveiller.
 
-### Pour reprendre (nouvelle session) : P6.8
+### Pour reprendre (nouvelle session) : après P6.8
 1. Lire ce fichier, `CLAUDE.md`, la partie P6 de `docs/PLAN_REFONTE_V2.md` (P6.8) et `docs/contrats/api.md`. `git status` doit être propre sur `refonte/p6-semantique`.
 2. Pile : `docker ps` ; si arrêtée, section 3 (`docker compose -p sga-v2 ... up -d`). La base `sga` du conteneur a déjà le script 14 (droits de lecture) ; une base neuve le joue seule.
    Vérification rapide : `cd backend ; uv run --no-sync python scripts/essai_compilateur.py DIR` (résultat de 5 segments) et `... DIR --attaque max` (refus `extremum_interdit`).
-3. P6.8 : le plan est déjà validé (voir « Prochaine étape » ci-dessus) : l'exécuter sans le redemander. Commencer par l'étape 1.
+3. P6 est terminée : proposer la fusion dans `main`, puis la phase suivante (P7, P8 ou P9).
 4. Tests : commande avec bases en section 3 (variables `SGA_TEST_DSN`, `SGA_TEST_NEO4J_URI`, `SGA_NEO4J_PASSWORD`), `uv run --no-sync` partout (OneDrive verrouille `.venv`).
 5. Règle de l'utilisateur : finir chaque sous-étape testable par les commandes pour la lancer et la tester sur son PC. Il décide avant toute fusion dans `main` ; ne rien pousser.
 
@@ -129,10 +103,6 @@
 - **Motifs de refus** : la correspondance PDP -> contrat reste à écrire (`portee` -> `abac`, etc.). `finalite` n'est pas dans la liste du
   contrat : l'ajouter à `api.md` avec le code.
 
-### Pour reprendre
-1. Lancer la pile (section 3).
-2. P6.4 à P6.8 selon le plan (`docs/PLAN_REFONTE_V2.md`) et la conception ci-dessus. P6.8 supprime tout l'ancien (section 2).
-
 ## 1. État en un coup d'œil
 
 | Phase | Contenu | État | Commit |
@@ -144,7 +114,7 @@
 | **P3** | Authentification interne, comptes `iam.*`, chargeur, API AUD | fait | `aae1354` |
 | **P4** | Anti-inférence transactionnelle, pool de connexions, limite sur `/ask` | fait | `971c198` |
 | **P5** | Client LLM mock/local/remote, embeddings | fait | `65779a1` |
-| **P6** | Couche sémantique et nouveau pipeline | **en cours** sur `refonte/p6-semantique` (voir section 0) | P6.1 : `c35335c` ; P6.6 : voir `git log` |
+| **P6** | Couche sémantique et nouveau pipeline | **fait** sur `refonte/p6-semantique`, à fusionner (voir section 0) | P6.1 : `c35335c` ; P6.8 : voir `git log` |
 | P7 | Optimiseur NSGA-II de la matrice | à faire | |
 | P8 | RAG recâblé | à faire | |
 | P9 | Frontend par famille | à faire | |
@@ -165,15 +135,15 @@
 
 1. **Abandon de l'objectif 3 du cahier** (NLP vers IGA, midPoint, Keycloak) : validé. Plus de famille ADM.
 2. **5 familles** : DIR, MKT, PRD, DAT, AUD. Un compte = un poste = une famille. Le produit (PRD) vient du poste.
-3. **Coexistence ancien / nouveau** (principe constant) : chaque phase construit le nouveau **à côté** de l'ancien,
-   et **P6 bascule** le pipeline puis supprime l'ancien. Donc, encore en place et à supprimer en P6 :
+3. **Coexistence ancien / nouveau** (principe constant) : chaque phase a construit le nouveau **à côté** de l'ancien ;
+   **P6 a basculé** le pipeline et **P6.8 a supprimé l'ancien (FAIT)**. Liste historique de ce qui a été supprimé :
    - schéma public `dim_clients`, `fact_flux_mensuels`, `v_clients_39_vars`, `ref_colonnes`, `client_index`
      (scripts `01` à `08`, hors `09` à `12`) ;
    - ancien PDP par rôle (`sga/pdp/{engine,model,policy,visibility,z3_engine}.py`), `sga.iam.models` (`Role`, `Mls`, `Identity`),
      `sga.iam.jwt.JwtVerifier._identity`, `pep/entry.current_identity`, routes `/me` et `/ask` ;
    - `pep/{pipeline,gateway,wiring}.py`, `tools/{sql_guard,needs,executor,inference,inference_pg,rag*}.py`, `llm/{sqlgen,intent,glossary}.py`,
      `optimizer/*`, `graph/{seed,catalog,history,inference_store}.py`, `infra/neo4j/seed/seed.cypher`.
-   - Le critère « plus aucune référence aux 39 variables » est donc **reporté à la fin de P6**.
+   - Le critère « plus aucune référence aux 39 variables » est atteint (restent les noms d'origine dans `synthetic/columns.py` et des assertions d'absence dans les tests).
 4. **Le LLM n'écrira plus de SQL** (P6) : il produit un JSON (`semantic/requete.schema.json`), le code compile le SQL.
 5. **Développement sur le portable** (i7-1065G7, 12 Go, MX110 inutilisable), **LLM sur la station du binôme** (RTX 5070) via Tailscale
    (P5, P10). Les embeddings restent sur le CPU du portable.
@@ -203,7 +173,7 @@ uv run --no-sync python -m sga.settings init        # écrit ..\.env et ..\secre
 cd ..\infra
 docker compose -p sga-v2 --env-file ..\.env --profile light up -d --build
 ```
-Services : PostgreSQL, Neo4j, API (port 8000), plus `seed` (charge 50 000 clients, ancien et nouveau schéma) et `graph-seed`
+Services : PostgreSQL, Neo4j, API (port 8000), plus `seed` (charge 50 000 clients dans `core`) et `graph-seed`
 qui se terminent seuls. Premiers comptes, avec `SGA_AUTH_DSN` et `SGA_AUDIT_WRITER_DSN` dans l'environnement du shell
 (valeurs de `.env`, hôte `127.0.0.1`) :
 ```powershell
@@ -226,7 +196,7 @@ PGPW=$(grep '^POSTGRES_PASSWORD=' ../.env | cut -d= -f2-); NEOPW=$(grep '^SGA_NE
 SGA_TEST_DSN="postgresql://sga:${PGPW}@127.0.0.1:5432/postgres" SGA_TEST_NEO4J_URI=bolt://127.0.0.1:7687 \
 SGA_NEO4J_PASSWORD="$NEOPW" uv run --no-sync pytest -q       # environ 4 min, 1640 réussis
 ```
-`pytest` impose **100 % de branches** sur `sga.pdp`, `sga.tools.sql_guard|inference|chart|rag`, les modules purs de `sga.auth`,
+`pytest` impose **100 % de branches** sur `sga.pdp`, `sga.tools.chart`, `sga.securite.groupes`, `sga.semantique`, les modules purs de `sga.auth`,
 `sga.iam.chargeur` et `sga.iam.cli` (liste dans `backend/pyproject.toml`, `addopts`). Un fichier PostgreSQL ou de câblage
 n'y figure pas : il est couvert par la suite d'intégration. **Tout nouveau module pur doit être ajouté à cette liste.**
 
@@ -316,7 +286,7 @@ la matrice actuelle dit non, ce qui bloque l'exemple « non-détenteurs d'éparg
   sont des règles de revue de code, pas du code ; `GENERALISE` n'abaisse pas le rang MLS.
 - Données : 12 mois de flux en base, 3 exposés au Copilot (le dictionnaire n'en décrit que 3) ; `top_client_actif` et `top_csm` sont fournis par la source
   (aucune règle de calcul connue) ; la wilaya du client diffère de celle de l'agence pour environ 10 % des clients (jeu fictif).
-- Le montage Docker du `seed` charge **les deux schémas** (ancien et nouveau) jusqu'à P6.
+- Le service Docker `seed` ne charge plus que le schéma normalisé ; une base créée avant P6.8 garde ses anciennes tables.
 
 ## 9. Mémoire de l'assistant
 

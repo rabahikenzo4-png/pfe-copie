@@ -1,6 +1,6 @@
 # ADR 0009 — LLM, Text-to-SQL sécurisé et benchmark
 
-**Statut :** accepté (Phase 6)
+**Statut :** remplacé par l'ADR 0015 (couche sémantique : le LLM n'écrit plus de SQL). Pipeline, `sql_guard` et benchmark de cette version supprimés en P6.8 (le benchmark est réécrit en P6.7).
 
 ## Contexte
 Le Copilot répond à des questions en français sur les 39 variables. Le LLM traduit et synthétise ; il ne

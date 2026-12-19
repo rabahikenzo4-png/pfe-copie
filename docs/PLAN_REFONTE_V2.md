@@ -379,6 +379,15 @@ critère de 70 % reste à mesurer avec le LLM réel, P10) ; les codes d'audit de
 avant `radical_interdit`, `seuil_absent` pour un `>` à la place de `>=`) ; les attaques `requete_invalide` sont des sorties volontairement hors schéma, exemptées des
 deux tests de conformité des fixtures (qui vérifient qu'elles violent bien le schéma).
 
+**Réalisé en P6.8 (suppression de l'ancien) :** supprimés : `pep/{pipeline,gateway,wiring}`, `llm/{sqlgen,intent,glossary}`, `tools/{sql_guard,needs,executor,inference,inference_pg,rag,rag_pg,rag_corpus}`
+(reste `tools/chart`), l'ancien PDP par rôle (`pdp/{engine,model,policy,visibility,z3_engine}` ; `pdp/acces` reste), `iam/models`, `graph/{seed,catalog,history,inference_store}` et
+`seed.cypher`, `optimizer/*` (P7 le réécrit), la route `/me`, `current_identity`, les scripts SQL `01`, `02`, `04`, `07` (ancien schéma public et RAG), la charge de l'ancien schéma par
+`sga.synthetic.generate` (option `--schema` retirée) et `sga.synthetic.ddl`. Ajoutés : `securite/groupes.py` (code pur d'inférence : bitsets, `find_conflict`, protocole `GroupSource` avec `params`),
+`00_extensions.sql` (`vector`, `pgcrypto`), `Embedder` dans `llm/embed.py`. `03_roles.sql` n'accorde plus rien sur `public`. `python -m sga.graph seed` ne charge plus que le graphe sémantique.
+Tests : `test_groupes.py` (migré), `test_embed.py`, `test_jwt.py` réécrit sur `verify_claims`, `test_ddl_files.py` réécrit (scripts d'init et rôles).
+*Limites :* le RAG n'existe plus jusqu'à P8 (`outil=document` répond `document_indisponible`, rôles `sga_rag_*` et réglage `rag_dsn` conservés, table à recréer en P8) ; `/me` disparaît (le contrat prévoit `/moi`) ;
+une base Docker déjà créée garde ses anciennes tables (inoffensives, seul `down -v` les retire) ; l'ancienne contrainte `--cov=sga.tools.sql_guard` est remplacée par `--cov=sga.securite.groupes`.
+
 ---
 
 ### P7 — Optimiseur NSGA-II de la matrice

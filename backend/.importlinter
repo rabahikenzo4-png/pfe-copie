@@ -21,16 +21,12 @@ forbidden_modules =
     llama_cpp
 allow_indirect_imports = False
 
-# Le garde SQL et l'exécuteur appliquent la décision : aucun LLM ne doit pouvoir les influencer.
+# Le graphique est produit à partir de résultats déjà décidés : aucun LLM ne doit pouvoir l'influencer.
 [importlinter:contract:tools-securite-sans-llm]
-name = sql_guard, executor, inference, chart et rag n'importent aucun LLM
+name = chart n'importe aucun LLM
 type = forbidden
 source_modules =
-    sga.tools.sql_guard
-    sga.tools.executor
-    sga.tools.inference
     sga.tools.chart
-    sga.tools.rag
 forbidden_modules =
     sga.llm
     ollama
@@ -51,24 +47,6 @@ type = forbidden
 source_modules =
     sga.semantique
     sga.securite
-forbidden_modules =
-    sga.llm
-    ollama
-    openai
-    anthropic
-    langchain
-    langchain_core
-    litellm
-    transformers
-    llama_cpp
-allow_indirect_imports = False
-
-# L'optimiseur est dans le chemin de décision (il propose, le PDP tranche) : même interdiction.
-[importlinter:contract:optimizer-sans-llm]
-name = L'optimiseur n'importe aucun LLM
-type = forbidden
-source_modules =
-    sga.optimizer
 forbidden_modules =
     sga.llm
     ollama

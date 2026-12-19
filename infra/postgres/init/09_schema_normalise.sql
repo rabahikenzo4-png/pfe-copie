@@ -1,6 +1,5 @@
 -- Refonte v2, phase P1 : schéma normalisé (rapport v2, partie 5 ; ADR 0014).
--- Il coexiste avec l'ancien schéma (public.dim_clients, v_clients_39_vars) jusqu'à la phase P6, qui
--- bascule le pipeline puis supprime l'ancien. Les rôles existent depuis 03_roles.sql.
+-- L'ancien schéma public a été supprimé en P6.8. Les rôles existent depuis 03_roles.sql.
 -- Ordre d'exécution : 09 (structure), 10 (référentiels, généré), 11 (vue matérialisée, généré).
 CREATE SCHEMA ref;
 CREATE SCHEMA core;

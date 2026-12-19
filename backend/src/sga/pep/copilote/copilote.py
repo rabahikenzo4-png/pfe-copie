@@ -27,8 +27,8 @@ from sga.pep.copilote.execution import ErreurExecution, Lecteur, SortieBloquee, 
 from sga.pep.copilote.semantique import Graphe, interpreter
 from sga.pep.copilote.sortie import reponse_ok, reponse_refus
 from sga.securite.admission import GardeInference
+from sga.securite.groupes import DIFFERENCE
 from sga.semantique.modele import ModeleSemantique
-from sga.tools.inference import DIFFERENCE
 
 EVENT_REQUETE = "copilote_requete"
 EVENT_REFUS = "copilote_refus"

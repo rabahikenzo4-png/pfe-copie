@@ -10,10 +10,9 @@ from collections.abc import Mapping
 from types import SimpleNamespace
 
 from sga.llm.client import LlmClient, OllamaClient, OllamaSettings
-from sga.llm.embed import OllamaEmbedder
+from sga.llm.embed import Embedder, OllamaEmbedder
 from sga.llm.mock import MockEmbedder, MockLlmClient
 from sga.settings import Settings, SettingsError, reglages_llm
-from sga.tools.rag import Embedder
 
 
 def build_llm_client(settings: Settings) -> LlmClient:

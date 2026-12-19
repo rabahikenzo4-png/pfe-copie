@@ -3,8 +3,7 @@
 Refonte v2 : `creer_app` assemble l'application. Les routes des profils de démonstration n'y sont
 ajoutées que si `demo` est vrai, c'est-à-dire seulement quand `SGA_ENV=dev` et `SGA_DEMO_SELECTOR=1`
 (`mode_demo`). Ailleurs elles n'existent pas : 404, pas seulement masquées.
-`/ask` passe par le nouveau pipeline (`sga.pep.copilote`, P6.6) ; `/me` reste sur l'ancien jeton
-(rôle, direction, MLS) jusqu'à P6.8.
+`/ask` passe par le pipeline du Copilot (`sga.pep.copilote`, P6.6) ; `/moi` est dans `sga.auth`.
 """
 
 import os
@@ -19,14 +18,13 @@ from pydantic import BaseModel, Field
 from sga.auth.erreurs import ErreurApi, gerer_erreur_api, gerer_validation
 from sga.auth.routes import aud, auth, socle
 from sga.auth.routes import demo as routes_demo
-from sga.iam.models import Identity
 from sga.llm.client import LlmClient
 from sga.llm.wiring import get_llm
 from sga.pdp.acces.modele import Principal
 from sga.pep.copilote.copilote import Copilote
 from sga.pep.copilote.entree import MAX_QUESTION
 from sga.pep.copilote.wiring import get_copilote
-from sga.pep.entry import current_identity, current_principal
+from sga.pep.entry import current_principal
 from sga.securite.garde_ask import GardeAsk, get_garde_ask
 from sga.settings import get_settings
 
@@ -57,18 +55,6 @@ copilot = APIRouter(tags=["copilot"])
 @copilot.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
-
-
-@copilot.get("/me")
-def me(identity: Annotated[Identity, Depends(current_identity)]) -> dict[str, str | None]:
-    return {
-        "sub": identity.sub,
-        "username": identity.username,
-        "role": identity.role.value,
-        "direction": identity.direction,
-        "mls": identity.mls.value,
-        "valid_until": identity.valid_until.isoformat() if identity.valid_until else None,
-    }
 
 
 @copilot.post("/ask")
