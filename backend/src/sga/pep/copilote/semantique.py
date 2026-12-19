@@ -16,7 +16,7 @@ from sga.pdp.acces import Moteur, Principal
 from sga.pep.copilote.erreurs import ComposantIndisponible, Refus
 from sga.semantique.contexte import Contexte, calculer_contexte
 from sga.semantique.modele import Jointure, ModeleSemantique
-from sga.semantique.validation import Rejet, RequeteValidee, valider
+from sga.semantique.validation import Rejet, RequeteValidee, question_documentaire, valider
 
 
 class Graphe(Protocol):
@@ -29,6 +29,14 @@ class Graphe(Protocol):
     def chemin(self, racine: str, cible: str) -> tuple[Jointure, ...]: ...
 
 
+class QuestionDocumentaire(Exception):  # noqa: N818 - contrôle de flux, comme `Refus`
+    """Le LLM n° 1 a classé la question comme documentaire : la recherche prend le relais."""
+
+    def __init__(self, question: str, brute: dict[str, Any]) -> None:
+        super().__init__(question)
+        self.question, self.brute = question, brute
+
+
 @dataclass(frozen=True)
 class Interpretation:
     brute: dict[str, Any]  # JSON du LLM, conforme au schéma (la validation l'a vérifié)
@@ -37,7 +45,7 @@ class Interpretation:
 
 
 # Motifs de `Rejet` -> motif d'API. Tout motif absent de cette table devient `hors_perimetre`.
-_MOTIFS_REJET = {"requete_invalide": "hors_perimetre", "document_indisponible": "hors_perimetre"}
+_MOTIFS_REJET = {"requete_invalide": "hors_perimetre"}
 
 
 def interpreter(
@@ -60,6 +68,9 @@ def interpreter(
         brute = traduire(llm, question, contexte, modele)
     except LlmError as exc:
         raise ComposantIndisponible("llm") from exc
+    document = question_documentaire(brute)
+    if document is not None:
+        raise QuestionDocumentaire(document, brute)
     try:
         requete = valider(brute, contexte, modele)
     except Rejet as rejet:

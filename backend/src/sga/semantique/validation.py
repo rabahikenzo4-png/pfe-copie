@@ -118,6 +118,18 @@ def _valeur_conforme(type_: str, op: str, valeur: Any) -> bool:
     return type_ == "decimal" or isinstance(valeur, int)
 
 
+def question_documentaire(requete: Any) -> str | None:
+    """Question à chercher dans les documents si `requete` est une demande documentaire conforme
+    au schéma (outil = document), sinon `None`. La question vient du LLM : elle ne sert qu'à la
+    recherche, jamais aux droits (ceux-ci viennent du jeton)."""
+    if not isinstance(requete, dict) or not _validateur().is_valid(requete):
+        return None
+    if requete["outil"] != "document":
+        return None
+    texte = str(requete.get("question_documentaire", "")).strip()
+    return texte or None
+
+
 def valider(requete: Any, contexte: Contexte, modele: ModeleSemantique) -> RequeteValidee:
     """Lève `Rejet` au premier problème. Ne fait confiance à rien de ce que contient `requete`."""
     if not isinstance(requete, dict) or not _validateur().is_valid(requete):
@@ -128,7 +140,7 @@ def valider(requete: Any, contexte: Contexte, modele: ModeleSemantique) -> Reque
     if outil == "document":
         raise Rejet(
             "document_indisponible",
-            "La recherche documentaire sera rétablie avec le RAG recâblé (phase P8).",
+            "Une question documentaire ne se traduit pas en requête de données.",
         )
     indicateurs = _indicateurs(requete.get("indicateurs", []), contexte, modele)
     dimensions, equivalences = _dimensions(requete.get("dimensions", []), contexte)

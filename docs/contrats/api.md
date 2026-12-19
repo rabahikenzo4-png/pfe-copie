@@ -81,8 +81,13 @@ Réponse `200` :
 `{"statut": "refus", "motif": "mls", "explication": "…", "mode_llm": "mock", "audit_seq": 31}`. Une `erreur` (SQL non compilable,
 non conforme au contrôle, ou lecture impossible) n'a pas de `motif` et ne donne aucun détail interne : le code précis n'est que dans
 l'audit (`copilote_refus`, champ `code`). `k_anonymat` couvre aussi un groupe du résultat sous le seuil (rien n'est rendu).
-`outil=document` est refusé en `hors_perimetre` jusqu'à P8. `audit_seq` est celui de l'entrée « requête » du journal. Les codes `503 llm_indisponible` et
+`audit_seq` est celui de l'entrée « requête » du journal. Les codes `503 llm_indisponible` et
 `503 semantique_indisponible` signalent un composant arrêté.
+
+**Réponse documentaire (P8.4).** Quand le LLM classe la question comme documentaire, `/ask` ne lit aucune donnée : il cite jusqu'à 4 extraits du corpus visibles du profil (famille, habilitation et produit du jeton, jamais de la question), sans second LLM.
+`{"statut": "ok", "outil": "document", "extraits": [{"document", "titre", "categorie", "texte", "similarite"}], "synthese", "mode_llm", "audit_seq"}`.
+Sans document pertinent (sous le seuil de similarité), `extraits` est vide et `synthese` le dit : ce n'est pas un refus. L'audit (`copilote_document`) garde les identifiants des extraits, jamais leur texte. Un résultat inutilisable (extrait non visible, autre modèle d'embedding) donne `statut = erreur` et un `copilote_refus` (`document:fuite` ou `document:modele`). `503 documents_indisponible` : base documentaire arrêtée.
+Limite connue : un profil sans donnée ouverte (AUD) reçoit encore `contexte_vide` avant même le LLM, donc ne peut pas interroger les documents (à trancher en P8.5).
 
 ## 5. Marketing (P6 et P9)
 

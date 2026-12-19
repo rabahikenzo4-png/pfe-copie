@@ -1,11 +1,16 @@
-# CHECKPOINT : reprise de la refonte, P0 à P7 dans `main`, P8 (RAG) en cours sur `refonte/p8-rag` (P8.1 à P8.3 faites, reprise à P8.4)
+# CHECKPOINT : reprise de la refonte, P0 à P7 dans `main`, P8 (RAG) en cours sur `refonte/p8-rag` (P8.1 à P8.4 faites, reprise à P8.5)
 
 > **Écrit le 2026-12-19**, après P8.2 (branche `refonte/p8-rag`). **Lire d'abord la section « REPRISE : P8.3 » ci-dessous**, puis « REPRISE : après P7 » (bilan de P7), puis la section 0 pour l'historique de P6. À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
 
-## P8.3 faite (recherche hybride) : reprise à P8.4
+## P8.4 faite (branchement dans /ask) : reprise à P8.5
+
+**Réalisé** : `question_documentaire()` (`sga.semantique.validation`) ; `interpreter` lève `QuestionDocumentaire` ; `Copilote._repondre_documents` (paramètre `documents: Documents | None`) ; `sga.pep.copilote.documents` (protocole, `contexte_de`, `references`, `reponse_documents`) et `documents_pg.DocumentsPg` (pool lecteur, embeddings ; `LlmError` -> 503 `llm_indisponible`, base -> 503 `documents_indisponible`) ; `wiring.get_copilote` branche `DocumentsPg(settings.rag_dsn, build_embedder, corpus)`. Audit `copilote_document` (identifiants des extraits, jamais le texte) ; résultat inutilisable -> `statut = erreur`, `copilote_refus` `document:fuite` ou `document:modele`. Aucun document pertinent = `ok` avec `extraits` vide. Contrat : `docs/contrats/api.md` section 4. Suite complète : 1432 verts, 100 %.
+**Limite à trancher en P8.5** : AUD (contexte de données vide) reçoit `contexte_vide` avant le LLM, donc ne peut pas interroger les documents ; les fixtures du benchmark P6.7 attendent ce refus (les changer = les réécrire). **Reste : P8.5** (définitions du dictionnaire dans le prompt du LLM n° 1, explication des refus par table `motif` -> `politique-<motif>`) **et P8.6** (évaluation, seuil, ADR 0018). L'image Docker de l'API est périmée : `up -d --build api` avant un essai HTTP.
+
+## P8.3 faite (recherche hybride)
 
 **Réalisé** : `sga.rag.fusion` (pur, 100 % de branches : RRF k = 60, `appliquer_seuil`, `verifier_modele`, `ensure_visible`, erreurs `ExtraitNonVisible` et `ModeleIncompatible`, `Contexte`, `Extrait`) et `sga.rag.recherche.rechercher(conn, question, contexte, embedder, corpus, seuil=, limite=, candidats=)` -> `Resultat(extraits, pertinent, candidats)`. `conn` = connexion `sga_rag_reader` (`settings.rag_dsn`) ; le contexte est posé par `set_config` local à la transaction ; plein texte en OU (`replace(plainto_tsquery, ' & ', ' | ')`), 20 + 20 candidats, fusion, modèle, `ensure_visible`, seuil, 4 extraits. Question vide = aucun accès à la base. **`SEUIL_DEFAUT` = 0,5 est provisoire, jamais mesuré** (à régler en P8.6). `ensure_visible` lève une erreur : P8.4 doit la journaliser. Suite complète : 1419 verts, 100 %. Tests : `tests/rag/test_recherche.py`, `tests/integration/test_recherche_pg.py`. Piège : variable Neo4j = `SGA_NEO4J_PASSWORD` dans `.env`. **Reste : P8.4 à P8.6** (le bloc ci-dessous décrit la reprise à P8.3, déjà réalisée).
 

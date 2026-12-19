@@ -63,7 +63,7 @@ def test_interpretation_valide(monde):
     [
         ({"outil": "donnees", "indicateurs": [{"nom": "inconnu"}], "dimensions": ["segment"]},
          "indicateur_inconnu"),
-        ({"outil": "document", "question_documentaire": "x"}, "document_indisponible"),
+        ({"outil": "document", "question_documentaire": "  "}, "document_indisponible"),
         ({"pas": "une requête"}, "requete_invalide"),
     ],
 )  # fmt: skip

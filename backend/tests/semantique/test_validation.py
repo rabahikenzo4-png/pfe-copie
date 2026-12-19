@@ -92,6 +92,19 @@ def test_hors_perimetre_et_document(contexte, modele):
     )
 
 
+def test_question_documentaire_extraite_du_schema():
+    from sga.semantique.validation import question_documentaire
+
+    assert question_documentaire({"outil": "document", "question_documentaire": " Quoi ? "}) == (
+        "Quoi ?"
+    )
+    assert question_documentaire({"outil": "document"}) is None  # pas de question
+    assert question_documentaire({"outil": "document", "question_documentaire": "  "}) is None
+    assert question_documentaire({"outil": "donnees", "question_documentaire": "x"}) is None
+    assert question_documentaire({"outil": "document", "extra": 1}) is None  # hors schéma
+    assert question_documentaire("pas un objet") is None
+
+
 # --- indicateurs --------------------------------------------------------------------------------
 def test_indicateur_requis(contexte, modele):
     assert motif(contexte, modele, dimensions=["wilaya"]) == "indicateur_requis"

@@ -21,11 +21,18 @@ from sga.llm.client import LlmClient
 from sga.pdp.acces import Moteur, Principal
 from sga.pep.copilote.compilation import compiler_requete, controler_sql
 from sga.pep.copilote.decision import decider, refus_de
+from sga.pep.copilote.documents import (
+    Documents,
+    contexte_de,
+    references,
+    reponse_documents,
+)
 from sga.pep.copilote.entree import MAX_QUESTION, normaliser
 from sga.pep.copilote.erreurs import ComposantIndisponible, Refus
 from sga.pep.copilote.execution import ErreurExecution, Lecteur, SortieBloquee, executer
-from sga.pep.copilote.semantique import Graphe, interpreter
+from sga.pep.copilote.semantique import Graphe, QuestionDocumentaire, interpreter
 from sga.pep.copilote.sortie import reponse_ok, reponse_refus
+from sga.rag.fusion import ExtraitNonVisible, RechercheError
 from sga.securite.admission import GardeInference
 from sga.securite.groupes import DIFFERENCE
 from sga.semantique.modele import ModeleSemantique
@@ -34,10 +41,12 @@ EVENT_REQUETE = "copilote_requete"
 EVENT_REFUS = "copilote_refus"
 EVENT_INFERENCE = "copilote_inference"
 EVENT_RESULTAT = "copilote_resultat"
+EVENT_DOCUMENT = "copilote_document"
 
 _DETAIL_503 = {
     "llm": "Le moteur de langage est indisponible : réessayez plus tard.",
     "semantique": "La couche sémantique est indisponible : réessayez plus tard.",
+    "documents": "La recherche documentaire est indisponible : réessayez plus tard.",
 }
 
 
@@ -52,10 +61,12 @@ class Copilote:
         audit: AuditStore,
         garde: GardeInference,
         lecteur: Lecteur,
+        documents: Documents | None = None,
         horloge: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self.modele, self.moteur, self.graphe, self.llm = modele, moteur, graphe, llm
         self.audit, self.garde, self.lecteur, self.horloge = audit, garde, lecteur, horloge
+        self.documents = documents
 
     @property
     def k(self) -> int:
@@ -94,6 +105,8 @@ class Copilote:
                 texte, principal, modele=self.modele, moteur=self.moteur, graphe=self.graphe,
                 llm=self.llm, maintenant=maintenant,
             )  # fmt: skip
+        except QuestionDocumentaire as documentaire:
+            return self._repondre_documents(principal, texte, documentaire)
         except Refus as refus:
             return self._refuser(principal, question, refus)
         requete = interp.requete
@@ -150,6 +163,37 @@ class Copilote:
             interp.brute, requete, resultat, self.modele, self.k,
             mode_llm=self.llm.mode, audit_seq=seq,
         )  # fmt: skip
+
+    def _repondre_documents(
+        self, principal: Principal, texte: str, documentaire: QuestionDocumentaire
+    ) -> dict[str, Any]:
+        """Outil `document` : extraits cités tels quels, sans second LLM. L'audit garde les
+        identifiants des extraits, jamais leur texte."""
+        if self.documents is None:
+            raise ComposantIndisponible("documents")
+        contexte = contexte_de(principal, self.moteur)
+        portee = {"famille": contexte.famille, "habilitation": contexte.habilitation,
+                  "produit": contexte.produit}  # fmt: skip
+        try:
+            resultat = self.documents.rechercher(documentaire.question, contexte)
+        except RechercheError as exc:
+            # Un extrait non visible ou d'un autre modèle ne sort jamais : fuite à examiner.
+            code = "document:fuite" if isinstance(exc, ExtraitNonVisible) else "document:modele"
+            refus = Refus("hors_perimetre", code, "La recherche documentaire a échoué.",
+                          erreur=True)  # fmt: skip
+            return self._refuser(
+                principal, texte, refus, requete=documentaire.brute, contexte=portee,
+                detail=str(exc)[:200],
+            )  # fmt: skip
+        seq = self._ecrire(
+            principal, EVENT_DOCUMENT,
+            {"question": texte, "requete": documentaire.brute, "contexte": portee,
+             "extraits": references(resultat.extraits), "pertinent": resultat.pertinent,
+             "candidats": resultat.candidats, "seuil": self.documents.seuil},
+        )  # fmt: skip
+        return reponse_documents(
+            resultat, self.documents.corpus, mode_llm=self.llm.mode, audit_seq=seq
+        )
 
     def _refus_inference(self, principal: Principal, texte: str, seq: int, verdict) -> dict:
         difference = verdict.reason == DIFFERENCE
