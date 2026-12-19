@@ -1,22 +1,54 @@
-# CHECKPOINT : reprise de la refonte, P6 fusionnée dans `main`, P7 terminée sur `refonte/p7-optimiseur`
+# CHECKPOINT : reprise de la refonte, P0 à P7 dans `main`, P8 (RAG) en cours sur `refonte/p8-rag`
 
-> **Écrit le 2026-12-19**, après P7.6 (branche `refonte/p7-optimiseur`). **Lire d'abord la section « REPRISE : après P7 » ci-dessous**, puis la section 0 pour l'historique de P6. À lire en premier dans une nouvelle session, avec
+> **Écrit le 2026-12-19**, après P8.2 (branche `refonte/p8-rag`). **Lire d'abord la section « REPRISE : P8.3 » ci-dessous**, puis « REPRISE : après P7 » (bilan de P7), puis la section 0 pour l'historique de P6. À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
 
-## EN COURS : P8 (RAG), branche `refonte/p8-rag` (depuis `main`, P7 incluse)
+## REPRISE : P8.3 (nouvelle session)
 
-**Fait** : P8.1 (`db0df8b`, corpus de 40 documents `rag/corpus/*.md`, contrat `rag/document.schema.json`, `sga.rag.corpus`) et P8.2 (schéma `rag` sous RLS `infra/postgres/init/15_rag.sql`, `sga.rag.{decoupe,ingestion,cli}`,
-`python -m sga.rag ingerer`). Suite complète avec PostgreSQL et Neo4j : 1389 verts, couverture 100 %. **À faire** : P8.3 recherche hybride (RRF, seuil, `ensure_visible`), P8.4 branchement de `outil=document` dans `/ask`,
-P8.5 définitions dans le prompt et explication des refus (un document `politique-<motif>` par motif), P8.6 évaluation (30 questions, rappel@4, MRR, réglage du seuil sur 10 questions et mesure sur 20) et documents.
-**Pour la base Docker locale** : le script 15 est appliqué (`Get-Content infra\postgres\init\15_rag.sql | docker exec -i sga-v2-postgres-1 psql -U sga -d sga`) ; l'ingestion avec les vrais embeddings exige `ollama pull nomic-embed-text` sur le portable et
-`SGA_RAG_WRITER_DSN` dans le shell (voir `.env.example`). Le contexte RLS se pose avec `set_config('sga.famille' | 'sga.habilitation' | 'sga.produit', valeur, true)` dans la transaction de lecture, rôle `sga_rag_reader`.
-**Pièges** : les fichiers du dépôt sont en CRLF sur le disque (patcher avec `newline=''`) ; titres YAML contenant `: ` entre guillemets ; `sga.rag` ne peut pas importer `sga.llm.{client,factory,...}` (contrat import-linter, sauf `sga.rag.cli` ignoré).
+**État** : `main` = P0 à P7 (P7 fusionnée en avance rapide, `ba748a3`, rien poussé). Branche de travail **`refonte/p8-rag`** (depuis `main`), arbre propre : **P8.1 (`db0df8b`) et P8.2 (`44dbb55`) commitées**.
+Dernière suite complète (PostgreSQL et Neo4j) : 1389 verts, couverture 100 %, `ruff` et `lint-imports` (5 contrats) verts. Plan P8 validé par l'utilisateur le 2026-12-19 (découpage P8.1 à P8.6 ci-dessous, un commit par sous-étape, accord avant fusion, ne rien pousser).
 
-## REPRISE : après P7 (nouvelle session)
+**Plan de P8** : P8.1 corpus et contrat (fait) ; P8.2 stockage RLS et ingestion (fait) ; **P8.3 recherche hybride (à faire)** ; P8.4 branchement de `outil=document` dans `/ask` ; P8.5 définitions dans le prompt du LLM n° 1 et explication des refus ;
+P8.6 évaluation (30 questions, rappel@4, MRR) et documents (ADR 0018, plan, checkpoint). Détail : `docs/PLAN_REFONTE_V2.md` (P8, « Réalisé en P8.1 / P8.2 »), `docs/RAPPORT_EXPERT_REFONTE_2.md` partie 9, ADR 0018.
 
-**État** : `main` = P0 à P6 (rien poussé). Branche `refonte/p7-optimiseur` (depuis `main`) : **P7.1 à P7.6 faites et commitées, pas encore fusionnée** (l'utilisateur décide ; avance rapide possible).
+**Ce qui existe (P8.1 et P8.2)**
+- `rag/corpus/*.md` : 40 documents (en-tête YAML : `id`, `titre`, `categorie`, `familles`, `rang` 0 à 4, `produit`, `motif`, `canari`, `version`), contrat `rag/document.schema.json`. Corpus **brouillon** de l'assistant, à valider avec l'encadrante.
+  Rang 0 = AUD (habilitation 0) : 7 documents `politique-<motif>` (rbac, abac, mls, ucon, k_anonymat, finalite, inference, visibles des 5 familles) et 3 `ctrl-*` (AUD seul). 8 fiches `fiche-detail-<produit>` visibles du seul poste PRD de ce produit. Phrases-témoins `CANARY-…` sur tout document non visible des 4 familles de données.
+- `sga.rag.corpus` : `charger_corpus()`, `Document` (dataclass gelée) avec **`visible_par(famille, habilitation, produit)`** (règle de visibilité : famille dans `familles`, `rang <= habilitation`, produit égal si le document en porte un) et `somme`.
+- `sga.rag.decoupe.decouper(document)` : extraits de 800 caractères au plus, titre en tête. `sga.rag.ingestion.ingerer(conn, documents, embedder, tout=)` et `vecteur_sql(v)` (littéral pgvector). `python -m sga.rag ingerer [--tout] [--a-blanc]`.
+- `infra/postgres/init/15_rag.sql` : tables `rag.document` (`id, titre, categorie, familles text[], rang, produit, motif, canari, version, somme`) et `rag.extrait` (`id, id_document, ordre, texte, tsv` tsvector français généré, `embedding vector(768)`, `embed_model`),
+  index GIN et HNSW (`vector_cosine_ops`). **RLS forcée** : `sga_rag_reader` ne lit que ce que `rag.contexte_famille()`, `rag.contexte_habilitation()`, `rag.contexte_produit()` (lus dans `current_setting('sga.famille' | 'sga.habilitation' | 'sga.produit', true)`) autorisent ; contexte absent ou inconnu = 0 ligne (échec fermé).
+  Un extrait hérite de la visibilité de son document. Droits : le lecteur ne lit que `rag.*` et n'écrit rien ; `sga_rag_writer` voit et écrit tout ; les autres rôles n'ont aucun accès.
+- Tests : `tests/rag/` (purs), `tests/integration/test_rag_pg.py` (24 tests : la RLS rend exactement `visible_par` pour chaque famille et chaque produit, canaris, droits, ingestion, commande). `15_rag.sql` est dans `SQL_FILES` du conftest d'intégration.
+
+**À faire en P8.3** (`sga.rag.recherche`, `tests/rag/test_recherche.py`, `tests/integration/test_recherche_pg.py`) :
+- Entrée : une question (texte) et un contexte `(famille, habilitation, produit)` venu du jeton (jamais du LLM) ; la connexion lecteur (`sga.connexions.connexion(dsn)` / `pool`, DSN `settings.rag_dsn`) ouvre une transaction, fait `SELECT set_config('sga.famille', %s, true)` (idem habilitation et produit), puis cherche.
+- Recherche hybride : 20 meilleurs en plein texte (`tsv @@ plainto_tsquery('french', ...)`, `ts_rank`) et 20 meilleurs par similarité (`embedding <=> %s::vector`, embedding de la question avec `embedder.embed([q], "query")`), **fusion par rang réciproque (RRF, k = 60)**, 4 extraits au plus.
+- **Seuil de similarité** : sous le seuil, résultat « aucun document pertinent ». Le seuil se règle en P8.6 sur 10 questions et se mesure sur 20 autres ; en P8.3, le rendre configurable (constante par défaut + paramètre), sans mesure.
+- Ne jamais comparer des vecteurs de modèles différents : refuser (ou filtrer) si `embed_model` d'un extrait diffère de `embedder.model`.
+- **`ensure_visible`** (3ᵉ niveau, en Python, indépendant de la RLS) : relire les documents des extraits retournés (`id_document` -> `Document` du corpus) et refuser tout extrait dont `visible_par` est faux (lever une erreur, ne pas filtrer en silence, et le journaliser plus tard en P8.4).
+- Pur et testable sans base : la fusion RRF, le seuil, `ensure_visible`. Ajouter ces modules à `--cov` dans `pyproject.toml` (aujourd'hui seuls `sga.rag.corpus` et `sga.rag.decoupe` y sont : `ingestion` et `cli` dépendent de la base).
+- Les embeddings en mode `mock` ne prouvent aucune pertinence : tester la mécanique (RRF, RLS, seuil) avec `MockEmbedder`, jamais le rappel ni la MRR.
+
+**Décisions déjà prises avec l'utilisateur (ne pas rediscuter)** : réponse documentaire = **extraits cités sans LLM** (déterministe, pas de LLM n° 2) ; rang 0 pour AUD ; filtrage par produit pour les fiches détaillées de PRD ; corpus rédigé par l'assistant, brouillon ; seuil réglé sur 10 questions et mesuré sur 20 (pas sur le même jeu) ; audit `copilote_document` = identifiants des extraits, jamais le texte (P8.4) ;
+chaque motif de refus du PDP correspond à un document `politique-<motif>` fixe, par table de correspondance, pas par recherche (P8.5) ; définitions du dictionnaire injectées dans le contexte du LLM n° 1 sans changer son contrat de sortie (P8.5).
+
+**Pour la base Docker locale** : le script 15 est appliqué à la base `sga` (idempotent ; sinon `Get-Content infra\postgres\init\15_rag.sql | docker exec -i sga-v2-postgres-1 psql -U sga -d sga`), mais **aucun document n'y est ingéré**. Ingestion réelle :
+`ollama pull nomic-embed-text` puis, avec `SGA_RAG_WRITER_DSN=postgresql://sga_rag_writer:<mot de passe>@127.0.0.1:5432/sga` dans le shell, `uv run --no-sync python -m sga.rag ingerer` (en dev, `EMBED_MODE=mock` pour tester la mécanique). Changer de modèle d'embedding réingère tout automatiquement.
+Tests d'intégration : `SGA_TEST_DSN=postgresql://sga:<POSTGRES_PASSWORD de .env>@127.0.0.1:5432/postgres` (base jetable créée par test, rien n'est touché dans `sga`).
+
+**Pièges** : `uv run --no-sync` partout (OneDrive verrouille `.venv`) ; **fichiers du dépôt en CRLF sur le disque** (patcher en lisant et écrivant avec `newline=''`) ; ne jamais lancer `ruff format` sur tout `src` ou `tests` (reformate des dizaines de fichiers : ne formater que les fichiers touchés) ;
+titres YAML contenant `: ` entre guillemets ; `sga.rag` ne peut pas importer `sga.llm.{client,factory,traduction,mock,wiring}` (contrat import-linter `rag-sans-generation`, seul `sga.rag.cli` est ignoré ; `sga.llm.embed` est permis) ;
+aucune ligne de plus de 100 caractères ; les fichiers `.sql` et `.sh` restent en LF ; la console Windows affiche mal les accents des sorties (cosmétique : `PYTHONUTF8=1` pour un sous-processus) ; commits terminés par le `Co-Authored-By` du modèle en cours ; pas de test qui ne peut pas échouer.
+
+**Pour reprendre** : (1) lire ce bloc, `CLAUDE.md`, la partie P8 de `docs/PLAN_REFONTE_V2.md`, l'ADR 0018 ; (2) `git status` (propre) et `git log --oneline | head -3` (attendu : `44dbb55` sur `refonte/p8-rag`) ; (3) `cd backend ; uv run --no-sync pytest tests/rag -q` ;
+(4) proposer un plan court de P8.3 (fichiers, signatures, tests) si l'utilisateur ne l'a pas déjà validé ; (5) finir la sous-étape par les commandes pour la lancer et la tester sur son PC (règle de l'utilisateur).
+
+## Bilan de P7 (historique, P7 est fusionnée dans `main`)
+
+**État à la fin de P7** : P7.1 à P7.6 commitées sur `refonte/p7-optimiseur`, **fusionnée dans `main` en avance rapide (`ba748a3`)**, rien poussé ; la branche peut être supprimée.
 Suite de l'optimiseur : 79 tests verts, 100 % de branches sur `sga.optimiseur`, `ruff` et `lint-imports` (4 contrats) verts. Dernière suite complète avec PostgreSQL et Neo4j : fin de P6.8 (P7 ne touche pas à la base).
 
 **Ce que P7 a livré** (détail : `docs/PLAN_REFONTE_V2.md`, ADR 0017) :
@@ -28,13 +60,13 @@ Suite de l'optimiseur : 79 tests verts, 100 % de branches sur `sga.optimiseur`, 
 - Corpus de 89 questions = **brouillon** à valider avec l'encadrante ; la couverture en dépend. Question ouverte n° 8 (optimiseur hors ligne, écart au cahier) toujours à valider.
 - Décisions actées : pas de gènes par produit pour PRD ; pas de bits d'export ; AUD, IDENTIFIANT, flux de MKT et PRD, portée de PRD fixes ; une proposition n'est jamais appliquée automatiquement.
 
-**Prochaines étapes possibles** : fusion de `refonte/p7-optimiseur` dans `main` (accord de l'utilisateur), puis P8 (RAG ; P8.1 corpus indépendant) ou P9 (frontend ; la page AUD du front de Pareto lit `docs/contrats/front.schema.json`), P10 (mesures).
+**Suite** : P8 en cours (voir « REPRISE : P8.3 »), puis P9 (frontend ; la page AUD du front de Pareto lit `docs/contrats/front.schema.json`) et P10 (mesures).
 
 **Pièges** : `uv run --no-sync` partout (OneDrive verrouille `.venv`) ; ne jamais lancer `ruff format` sur tout `src` ou `tests` (reformate des dizaines de fichiers sans rapport : ne formater que les fichiers touchés) ;
 `yaml` n'existe que dans le venv du backend ; fichiers `.sql` et `.sh` en LF ; commits terminés par le `Co-Authored-By` du modèle en cours ; aucune ligne de plus de 100 caractères ; la console Windows affiche mal les accents des commandes (cosmétique).
 
 **Pour reprendre** : (1) lire ce bloc, `CLAUDE.md`, `docs/PLAN_REFONTE_V2.md` (P7 puis la phase visée) ; (2) `git status`, `git log --oneline | head -8` (attendu : P7.5 `5ed1ca3` puis le commit P7.6 sur `refonte/p7-optimiseur`) ;
-(3) `cd backend ; uv run --no-sync pytest tests/optimiseur -q --no-cov` ; (4) proposer un plan court de la phase suivante ; (5) finir chaque sous-étape par les commandes pour la lancer et la tester sur son PC (règle de l'utilisateur).
+(3) `cd backend ; uv run --no-sync pytest tests/optimiseur -q --no-cov`.
 
 ## 0. P6 (terminée et fusionnée) : historique et décisions
 
@@ -146,8 +178,8 @@ Suite de l'optimiseur : 79 tests verts, 100 % de branches sur `sga.optimiseur`, 
 | **P4** | Anti-inférence transactionnelle, pool de connexions, limite sur `/ask` | fait | `971c198` |
 | **P5** | Client LLM mock/local/remote, embeddings | fait | `65779a1` |
 | **P6** | Couche sémantique et nouveau pipeline | **fait** sur `refonte/p6-semantique`, à fusionner (voir section 0) | P6.1 : `c35335c` ; P6.8 : voir `git log` |
-| P7 | Optimiseur NSGA-II de la matrice | **fait** sur `refonte/p7-optimiseur` (P7.1 à P7.6), à fusionner | P7.5 : `5ed1ca3` ; voir `git log` |
-| P8 | RAG recâblé | à faire | |
+| P7 | Optimiseur NSGA-II de la matrice | **fait**, fusionné dans `main` | P7.5 : `5ed1ca3` ; P7.6 : `ba748a3` |
+| P8 | RAG recâblé | **en cours** sur `refonte/p8-rag` : P8.1 et P8.2 faites, reprise à P8.3 | P8.1 : `db0df8b` ; P8.2 : `44dbb55` |
 | P9 | Frontend par famille | à faire | |
 | P10 | Mesures et rapport | à faire | |
 
@@ -294,7 +326,7 @@ sur `/ask` (429), file LLM bornée (503 `file_saturee`). `load_normalise` appell
   (ADR 0014) ; une vue par famille est possible si on veut une défense au niveau de la base.
 - **P7 — Optimiseur** (FAIT, voir « REPRISE : après P7 ») : dépend de P2 et de `modele.yaml` (P6.1). Utiliser `sga.pdp.acces.matrice.verifier_matrice` et
   `z3_preuves.prouver_invariants` pour écarter les matrices candidates (déjà écrits pour cela). Corpus de 20 à 30 questions par famille à rédiger avec l'encadrante.
-- **P8 — RAG** : corpus synthétique de 30 à 40 documents étiquetés par famille et rang (rédaction possible dès maintenant, indépendante), RLS sur `familles`,
+- **P8 — RAG** (EN COURS, voir « REPRISE : P8.3 ») : corpus synthétique de 30 à 40 documents étiquetés par famille et rang (rédaction possible dès maintenant, indépendante), RLS sur `familles`,
   recherche hybride, embeddings `nomic-embed-text` sur CPU.
 - **P9 — Frontend** (`frontend/`, rien d'écrit) : Next.js 14 ; socle (connexion, sélecteur de démo) possible dès maintenant sur `docs/contrats/api.md`.
   Ordre : DIR, MKT, AUD, PRD, DAT. Cookies `HttpOnly`, jamais de `localStorage`. Les routes AUD de comptes et de revue existent déjà (P3).
