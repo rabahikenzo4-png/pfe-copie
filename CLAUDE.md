@@ -18,7 +18,7 @@ Référence : `cahier_des_charges_et_architecture_technique_pfe_sga.md`, **tel q
 7. **MIN/MAX interdits sur les colonnes « agrégat seul »** : le contrôle du SQL compilé refuse tout MIN et tout MAX (`extremum_interdit`).
 
 ## Reprise d'une session : lire d'abord `docs/CHECKPOINT.md`
-Il donne l'état réel (P0 à P7 faites et fusionnées dans `main`, **P8 (RAG) en cours sur `refonte/p8-rag` : P8.1 et P8.2 faites, reprise à P8.3**), l'environnement, les pièges, les règles suivies et les questions ouvertes.
+Il donne l'état réel (P0 à P8 faites et fusionnées dans `main`, **prochaine phase P9 (frontend)**), l'environnement, les pièges, les règles suivies et les questions ouvertes.
 
 ## Méthode de travail
 - **Refonte v2 en cours (2026-12-18)** : suivre `docs/PLAN_REFONTE_V2.md` (phases P0 à P10, dépendances partie 4)
