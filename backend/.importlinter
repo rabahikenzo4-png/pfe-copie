@@ -59,3 +59,25 @@ forbidden_modules =
     transformers
     llama_cpp
 allow_indirect_imports = False
+
+# L'optimiseur (P7) est hors ligne : il ne lit que le catalogue, la matrice, modele.yaml et le corpus.
+# Ni base de données, ni réseau, ni authentification, ni API.
+[importlinter:contract:optimiseur-hors-ligne]
+name = L'optimiseur n'importe ni base de données, ni réseau, ni API
+type = forbidden
+source_modules =
+    sga.optimiseur
+forbidden_modules =
+    sga.pep
+    sga.auth
+    sga.iam
+    sga.graph
+    sga.connexions
+    sga.audit
+    sga.tools
+    psycopg
+    psycopg_pool
+    neo4j
+    httpx
+    fastapi
+allow_indirect_imports = True

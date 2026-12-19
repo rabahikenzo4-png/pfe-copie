@@ -18,7 +18,7 @@ Référence : `cahier_des_charges_et_architecture_technique_pfe_sga.md`, **tel q
 7. **MIN/MAX interdits sur les colonnes « agrégat seul »** : le contrôle du SQL compilé refuse tout MIN et tout MAX (`extremum_interdit`).
 
 ## Reprise d'une session : lire d'abord `docs/CHECKPOINT.md`
-Il donne l'état réel (P0 à P5 faites, **P6 : P6.8 faite, reste la fusion dans `main`**), l'environnement, les pièges, les règles suivies et les questions ouvertes.
+Il donne l'état réel (P0 à P6 faites et fusionnées dans `main`, **P7 faite sur `refonte/p7-optimiseur`, reste la fusion**), l'environnement, les pièges, les règles suivies et les questions ouvertes.
 
 ## Méthode de travail
 - **Refonte v2 en cours (2026-12-18)** : suivre `docs/PLAN_REFONTE_V2.md` (phases P0 à P10, dépendances partie 4)
@@ -52,6 +52,7 @@ policy/{schemas,exemples}/   semantic/   docs/{adr,contrats}/   .github/workflow
   `--no-cov` pour un lancement partiel.
 - Benchmark P6.7 (PostgreSQL et Neo4j requis, LLM `mock` par défaut) : `SGA_TEST_DSN=... SGA_TEST_NEO4J_URI=bolt://127.0.0.1:7687 SGA_NEO4J_PASSWORD=... uv run pytest tests/eval -q --no-cov` ;
   `SGA_EVAL_ADMIN_DSN=<DSN super-utilisateur de la vraie base>` pour les 50 000 clients ; `SGA_EVAL=1` pour le LLM réel (`SGA_EVAL_ENFORCE=1` impose précision ≥ 70 %). Rapport : `reports/phase6_eval.json`.
+- Optimiseur (P7, hors ligne, sans base) : `uv run python -m sga.optimiseur front` (front prouvé par Z3 -> `reports/phase7_front.json`), `... proposer ID` (proposition de matrice, jamais appliquée).
 - Tests d'intégration : `SGA_TEST_DSN` (PostgreSQL) et `SGA_TEST_NEO4J_URI` (Neo4j), sinon ignorés.
 - Schéma normalisé : après toute modification de `policy/catalogue.yaml` ou des référentiels,
   `cd backend; uv run python -m sga.policy.ddl` régénère `10_ref_donnees.sql` et `11_client_360.sql` (un test vérifie qu'ils sont à jour).

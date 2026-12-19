@@ -428,6 +428,15 @@ Matrice actuelle : couverture 0,920 (DIR, MKT, PRD à 1, DAT à 15/22), expositi
 *Écarts au plan :* pas de bits d'export parmi les gènes (aucune question du corpus ne les récompense : l'optimiseur les aurait tous coupés ; l'export de MKT reste une exigence métier fixée) ;
 l'espace a donc 26 gènes et non 40 ; ADR 0017 corrigé (10²⁴ annoncé, 5,0·10¹¹ mesuré). GENERALISE n'est pas « plus ouvert » pour la couverture : il retire la forme exacte.
 
+**Réalisé en P7.3 :** `sga.optimiseur.nsga` : `ProblemeMatrice` (variables entières, 3 objectifs, `libres` pour restreindre à quelques gènes), `executer` (SBX et mutation polynomiale arrondies, réparation avant évaluation,
+matrice actuelle dans la population initiale, graine 42, front dédoublonné). Tests : front égal au calcul exhaustif sur un problème réduit, reproductibilité, aucune solution dominée.
+**Réalisé en P7.4 :** `sga.optimiseur.comparaison` : recherche aléatoire, recherche gloutonne (28 vecteurs de poids, descente par voisinage d'un cran) et hypervolume (objectifs normalisés, référence (1, 1, 1)) à budget égal ;
+`Compteur` vérifie le budget. *Mesuré :* NSGA-II 0,6176, glouton 0,6169, aléatoire 0,4284 : le critère « meilleur que le glouton » est tenu de très peu (voir ADR 0017 ; mutation réglée à environ 3 gènes par individu).
+**Réalisé en P7.5 :** `sga.optimiseur.front` et `cli` : preuves Z3 de chaque solution, `reports/phase7_front.json` conforme à `front.schema.json`, `python -m sga.optimiseur front|proposer`.
+`proposer` n'écrit jamais `policy/matrice.yaml` (proposition à valider par le DPO, revue de code, SoD S3). *Mesuré :* 100 solutions prouvées en 43 s ; la matrice actuelle est dominée.
+**Réalisé en P7.6 :** contrat import-linter « l'optimiseur n'importe ni base de données, ni réseau, ni API » (4 contrats), ADR 0017, ce plan, `docs/CHECKPOINT.md`. L'ancien optimiseur (`optimizer/*`) avait déjà été supprimé en P6.8.
+*Reste (hors P7) :* validation du corpus et de la question 8 par l'encadrante ; la page AUD « front de Pareto » (P9) ; la mesure finale de l'hypervolume dans le rapport (P10).
+
 ---
 
 ### P8 — RAG recâblé
