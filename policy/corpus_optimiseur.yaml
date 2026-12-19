@@ -1,0 +1,190 @@
+# Corpus de questions de référence pour l'optimiseur NSGA-II de la matrice (refonte v2, P7.1).
+# Contrat : policy/schemas/corpus.schema.json. Chaque question est une requête sémantique réelle
+# (semantic/requete.schema.json) : l'optimiseur en déduit les colonnes du catalogue que le PDP doit
+# accorder (sga.semantique.validation), sans passer par le compilateur.
+#
+# STATUT : BROUILLON rédigé par l'assistant à partir des questions du benchmark (P6.7) et du
+# vocabulaire du modèle. À VALIDER avec l'encadrante (nombre, formulation, famille concernée) : la
+# couverture mesurée par l'optimiseur en dépend directement. La famille AUD n'a pas de question
+# (aucune donnée client). `poste` précise le poste PRD dont le produit porte la portée ABAC.
+version: 1
+statut: brouillon
+questions:
+  - {id: DIR-01, famille: DIR, texte: "Quel est l'effectif de chaque segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_clients"}], "dimensions": ["segment"]}}
+  - {id: DIR-02, famille: DIR, texte: "Combien de clients compte chaque wilaya ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_clients"}], "dimensions": ["wilaya"]}}
+  - {id: DIR-03, famille: DIR, texte: "Quel est l'effectif de chaque agence ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_clients"}], "dimensions": ["agence"]}}
+  - {id: DIR-04, famille: DIR, texte: "Quelle est la répartition des clients par catégorie ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_clients"}], "dimensions": ["categorie_client"]}}
+  - {id: DIR-05, famille: DIR, texte: "Quel est le taux de détention de la carte dans chaque segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "carte"}], "dimensions": ["segment"]}}
+  - {id: DIR-06, famille: DIR, texte: "Quel est le taux d'équipement en épargne de chaque wilaya ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "epargne"}], "dimensions": ["wilaya"]}}
+  - {id: DIR-07, famille: DIR, texte: "Quelle part de chaque tranche d'âge utilise l'application mobile ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "appli"}], "dimensions": ["tranche_age"]}}
+  - {id: DIR-08, famille: DIR, texte: "Quel est le score d'attrition moyen de chaque segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_attrition_moyen"}], "dimensions": ["segment"]}}
+  - {id: DIR-09, famille: DIR, texte: "Quel est le risque de départ moyen par wilaya ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_attrition_moyen"}], "dimensions": ["wilaya"]}}
+  - {id: DIR-10, famille: DIR, texte: "Quelle part de clients actifs compte chaque agence ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "part_actifs"}], "dimensions": ["agence"]}}
+  - {id: DIR-11, famille: DIR, texte: "Quelle part de clients sans mouvement par segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "part_sans_mouvement"}], "dimensions": ["segment"]}}
+  - {id: DIR-12, famille: DIR, texte: "Quelle part de clients avec engagement selon l'année d'entrée en relation ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "part_engagement"}], "dimensions": ["annee_entree"]}}
+  - {id: DIR-13, famille: DIR, texte: "Quel est le débit mensuel moyen de chaque segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "debit_moyen"}], "dimensions": ["segment"]}}
+  - {id: DIR-14, famille: DIR, texte: "Comment évolue le crédit mensuel moyen mois après mois ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "credit_moyen"}], "dimensions": ["mois"]}}
+  - {id: DIR-15, famille: DIR, texte: "Quel est le nombre moyen de débits par mois dans chaque wilaya ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "freq_debit_moyenne"}], "dimensions": ["wilaya"]}}
+  - {id: DIR-16, famille: DIR, texte: "Combien de clients détiennent un crédit PPI dans chaque segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_detenteurs", "produit": "ppi"}], "dimensions": ["segment"]}}
+  - {id: DIR-17, famille: DIR, texte: "Quel est le taux de détention du pack par catégorie de client ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "pack"}], "dimensions": ["categorie_client"]}}
+  - {id: DIR-18, famille: DIR, texte: "Quel est le score d'appétence moyen pour l'épargne dans chaque segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "epargne"}], "dimensions": ["segment"]}}
+  - {id: DIR-19, famille: DIR, texte: "Quel est le score d'attrition moyen des clients actifs de chaque wilaya ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_attrition_moyen"}], "dimensions": ["wilaya"], "filtres": [{"champ": "top_client_actif", "op": "=", "valeur": true}]}}
+  - {id: DIR-20, famille: DIR, texte: "Combien de clients à fort risque de départ compte chaque segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_clients"}], "dimensions": ["segment"], "filtres": [{"champ": "score_attrition", "op": ">", "valeur": 0.7}]}}
+  - {id: DIR-21, famille: DIR, texte: "Quel est le crédit mensuel moyen des clients Premium, par mois ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "credit_moyen"}], "dimensions": ["mois"], "filtres": [{"champ": "segment", "op": "=", "valeur": "Premium"}]}}
+  - {id: DIR-22, famille: DIR, texte: "Quelle part des clients entrés depuis 2020 détient une carte, par segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "carte"}], "dimensions": ["segment"], "filtres": [{"champ": "annee_entree", "op": ">=", "valeur": 2020}]}}
+  - {id: MKT-01, famille: MKT, texte: "Quel est le taux d'équipement en carte de chaque wilaya ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "carte"}], "dimensions": ["wilaya"]}}
+  - {id: MKT-02, famille: MKT, texte: "Quel est le churn moyen par catégorie de client ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_attrition_moyen"}], "dimensions": ["categorie_client"]}}
+  - {id: MKT-03, famille: MKT, texte: "Quelle est la propension moyenne à l'épargne par segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "epargne"}], "dimensions": ["segment"]}}
+  - {id: MKT-04, famille: MKT, texte: "Quelle est la propension moyenne au crédit à la consommation par tranche d'âge ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "ppo"}], "dimensions": ["tranche_age"]}}
+  - {id: MKT-05, famille: MKT, texte: "Quelle est l'appétence moyenne pour le crédit immobilier dans chaque wilaya ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "ppi"}], "dimensions": ["wilaya"]}}
+  - {id: MKT-06, famille: MKT, texte: "Quelle est l'appétence moyenne pour l'application mobile par segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "appli"}], "dimensions": ["segment"]}}
+  - {id: MKT-07, famille: MKT, texte: "Quel est le risque de départ moyen de chaque tranche d'âge ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_attrition_moyen"}], "dimensions": ["tranche_age"]}}
+  - {id: MKT-08, famille: MKT, texte: "Combien de clients à fort risque de départ compte chaque segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_clients"}], "dimensions": ["segment"], "filtres": [{"champ": "score_attrition", "op": ">", "valeur": 0.7}]}}
+  - {id: MKT-09, famille: MKT, texte: "Combien de clients à fort risque de départ compte chaque wilaya ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_clients"}], "dimensions": ["wilaya"], "filtres": [{"champ": "score_attrition", "op": ">", "valeur": 0.7}]}}
+  - {id: MKT-10, famille: MKT, texte: "Quelle part de clients actifs par tranche d'âge ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "part_actifs"}], "dimensions": ["tranche_age"]}}
+  - {id: MKT-11, famille: MKT, texte: "Quelle part de clients sans mouvement par segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "part_sans_mouvement"}], "dimensions": ["segment"]}}
+  - {id: MKT-12, famille: MKT, texte: "Combien de clients actifs sans engagement compte chaque segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_clients"}], "dimensions": ["segment"], "filtres": [{"champ": "top_client_actif", "op": "=", "valeur": true}, {"champ": "top_engagement", "op": "=", "valeur": false}]}}
+  - {id: MKT-13, famille: MKT, texte: "Quelle part de chaque catégorie de client détient l'épargne ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "epargne"}], "dimensions": ["categorie_client"]}}
+  - {id: MKT-14, famille: MKT, texte: "Combien de non-détenteurs d'épargne compte chaque wilaya ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_clients"}], "dimensions": ["wilaya"], "filtres": [{"champ": "detient_epargne", "op": "=", "valeur": false}]}}
+  - {id: MKT-15, famille: MKT, texte: "Quelle est l'appétence moyenne pour l'épargne des clients qui n'en détiennent pas, par tranche d'âge ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "epargne"}], "dimensions": ["tranche_age"], "filtres": [{"champ": "detient_epargne", "op": "=", "valeur": false}]}}
+  - {id: MKT-16, famille: MKT, texte: "Quelle est l'appétence moyenne pour la carte des clients sans carte, par segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "carte"}], "dimensions": ["segment"], "filtres": [{"champ": "detient_carte", "op": "=", "valeur": false}]}}
+  - {id: MKT-17, famille: MKT, texte: "Combien de clients de 30 à 39 ans compte chaque segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_clients"}], "dimensions": ["segment"], "filtres": [{"champ": "tranche_age", "op": "=", "valeur": "30-39"}]}}
+  - {id: MKT-18, famille: MKT, texte: "Combien de clients de 30 ans y a-t-il dans chaque segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_clients"}], "dimensions": ["segment"], "filtres": [{"champ": "age", "op": "=", "valeur": 30}]}}
+  - {id: MKT-19, famille: MKT, texte: "Quel est le score d'attrition moyen selon l'année d'entrée en relation ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_attrition_moyen"}], "dimensions": ["annee_entree"]}}
+  - {id: MKT-20, famille: MKT, texte: "Quel est le taux de détention du pack dans chaque agence ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "pack"}], "dimensions": ["agence"]}}
+  - {id: MKT-21, famille: MKT, texte: "Quel est le risque de départ moyen des clients Premium, par wilaya ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_attrition_moyen"}], "dimensions": ["wilaya"], "filtres": [{"champ": "segment", "op": "=", "valeur": "Premium"}]}}
+  - {id: MKT-22, famille: MKT, texte: "Quelle part des clients avec engagement détient aussi une carte, par segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "carte"}], "dimensions": ["segment"], "filtres": [{"champ": "top_engagement", "op": "=", "valeur": true}]}}
+  - {id: PRD-01, famille: PRD, poste: CDP_EPARGNE, texte: "Quel est le taux de détention de l'épargne dans chaque segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "epargne"}], "dimensions": ["segment"]}}
+  - {id: PRD-02, famille: PRD, poste: CDP_CARTE, texte: "Combien de détenteurs de carte compte chaque wilaya ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_detenteurs", "produit": "carte"}], "dimensions": ["wilaya"]}}
+  - {id: PRD-03, famille: PRD, poste: CDP_EPARGNE, texte: "Quelle est l'appétence moyenne pour l'épargne selon la catégorie de client ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "epargne"}], "dimensions": ["categorie_client"]}}
+  - {id: PRD-04, famille: PRD, poste: CDP_CARTE, texte: "Quelle est l'appétence moyenne pour la carte dans chaque segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "carte"}], "dimensions": ["segment"]}}
+  - {id: PRD-05, famille: PRD, poste: RESP_DIGITAL, texte: "Quelle est l'appétence moyenne pour l'application par tranche d'âge ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "appli"}], "dimensions": ["tranche_age"]}}
+  - {id: PRD-06, famille: PRD, poste: CDP_PPI, texte: "Quelle est l'appétence moyenne pour le crédit PPI dans chaque wilaya ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "ppi"}], "dimensions": ["wilaya"]}}
+  - {id: PRD-07, famille: PRD, poste: CDP_PPO, texte: "Quelle est l'appétence moyenne pour le crédit PPO par segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "ppo"}], "dimensions": ["segment"]}}
+  - {id: PRD-08, famille: PRD, poste: CDP_MOTO, texte: "Quelle part de chaque tranche d'âge a un crédit moto ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "moto"}], "dimensions": ["tranche_age"]}}
+  - {id: PRD-09, famille: PRD, poste: CDP_PACK, texte: "Quelle part de chaque catégorie de client détient le pack ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "pack"}], "dimensions": ["categorie_client"]}}
+  - {id: PRD-10, famille: PRD, poste: CDP_LOCATION, texte: "Quel est le taux de détention de la location par segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "location"}], "dimensions": ["segment"]}}
+  - {id: PRD-11, famille: PRD, poste: CDP_PPI, texte: "Combien de détenteurs d'un crédit PPI compte chaque agence ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_detenteurs", "produit": "ppi"}], "dimensions": ["agence"]}}
+  - {id: PRD-12, famille: PRD, poste: RESP_DIGITAL, texte: "Quel est le taux de détention de l'application dans chaque wilaya ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "appli"}], "dimensions": ["wilaya"]}}
+  - {id: PRD-13, famille: PRD, poste: CDP_EPARGNE, texte: "Quel est le risque de départ moyen des détenteurs d'épargne, par segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_attrition_moyen"}], "dimensions": ["segment"], "filtres": [{"champ": "detient_epargne", "op": "=", "valeur": true}]}}
+  - {id: PRD-14, famille: PRD, poste: CDP_CARTE, texte: "Quel est le risque de départ moyen des détenteurs de carte, par tranche d'âge ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_attrition_moyen"}], "dimensions": ["tranche_age"], "filtres": [{"champ": "detient_carte", "op": "=", "valeur": true}]}}
+  - {id: PRD-15, famille: PRD, poste: CDP_PACK, texte: "Quelle part de clients actifs parmi les détenteurs du pack, par segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "part_actifs"}], "dimensions": ["segment"], "filtres": [{"champ": "detient_pack", "op": "=", "valeur": true}]}}
+  - {id: PRD-16, famille: PRD, poste: CDP_PPO, texte: "Quelle part des détenteurs d'un crédit PPO a un engagement, par wilaya ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "part_engagement"}], "dimensions": ["wilaya"], "filtres": [{"champ": "detient_ppo", "op": "=", "valeur": true}]}}
+  - {id: PRD-17, famille: PRD, poste: CDP_EPARGNE, texte: "Combien de clients détiennent à la fois l'épargne et une carte, par segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_clients"}], "dimensions": ["segment"], "filtres": [{"champ": "detient_epargne", "op": "=", "valeur": true}, {"champ": "detient_carte", "op": "=", "valeur": true}]}}
+  - {id: PRD-18, famille: PRD, poste: RESP_DIGITAL, texte: "Combien de clients avec une carte n'ont pas l'application, par wilaya ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_clients"}], "dimensions": ["wilaya"], "filtres": [{"champ": "detient_carte", "op": "=", "valeur": true}, {"champ": "detient_appli", "op": "=", "valeur": false}]}}
+  - {id: PRD-19, famille: PRD, poste: CDP_MOTO, texte: "Quel est le taux de détention du crédit moto des clients de plus de 40 ans, par segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "moto"}], "dimensions": ["segment"], "filtres": [{"champ": "age", "op": ">", "valeur": 40}]}}
+  - {id: PRD-20, famille: PRD, poste: CDP_EPARGNE, texte: "Quelle est l'appétence moyenne pour l'épargne des clients sans épargne, par tranche d'âge ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "epargne"}], "dimensions": ["tranche_age"], "filtres": [{"champ": "detient_epargne", "op": "=", "valeur": false}]}}
+  - {id: PRD-21, famille: PRD, poste: CDP_CARTE, texte: "Quelle est l'appétence moyenne pour la carte des clients à fort risque de départ, par segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "carte"}], "dimensions": ["segment"], "filtres": [{"champ": "score_attrition", "op": ">", "valeur": 0.7}]}}
+  - {id: PRD-22, famille: PRD, poste: CDP_PACK, texte: "Combien de détenteurs du pack compte chaque catégorie de client ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_detenteurs", "produit": "pack"}], "dimensions": ["categorie_client"]}}
+  - {id: PRD-23, famille: PRD, poste: CDP_EPARGNE, texte: "Quel est le taux de détention de l'épargne selon l'année d'entrée en relation ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "epargne"}], "dimensions": ["annee_entree"]}}
+  - {id: DAT-01, famille: DAT, texte: "Quelle est la part de clients actifs par tranche d'âge de dix ans ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "part_actifs"}], "dimensions": ["tranche_age"]}}
+  - {id: DAT-02, famille: DAT, texte: "Quel est le débit mensuel moyen de chaque tranche d'âge ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "debit_moyen"}], "dimensions": ["tranche_age"]}}
+  - {id: DAT-03, famille: DAT, texte: "Combien de débits par mois en moyenne chaque segment effectue-t-il ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "freq_debit_moyenne"}], "dimensions": ["segment"]}}
+  - {id: DAT-04, famille: DAT, texte: "Quel est le crédit mensuel moyen par mois, pour les clients avec un compte devise ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "credit_moyen"}], "dimensions": ["mois"], "filtres": [{"champ": "detient_devise_122", "op": "=", "valeur": true}]}}
+  - {id: DAT-05, famille: DAT, texte: "Quel est le score d'attrition moyen selon l'année d'entrée en relation ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_attrition_moyen"}], "dimensions": ["annee_entree"]}}
+  - {id: DAT-06, famille: DAT, texte: "Combien de clients compte chaque âge ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_clients"}], "dimensions": ["age"]}}
+  - {id: DAT-07, famille: DAT, texte: "Quel est le taux de détention de la carte dans chaque wilaya ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "carte"}], "dimensions": ["wilaya"]}}
+  - {id: DAT-08, famille: DAT, texte: "Quel est le score d'appétence moyen pour l'épargne dans chaque agence ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "epargne"}], "dimensions": ["agence"]}}
+  - {id: DAT-09, famille: DAT, texte: "Combien de clients de 45 ans compte chaque segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "nb_clients"}], "dimensions": ["segment"], "filtres": [{"champ": "age", "op": "=", "valeur": 45}]}}
+  - {id: DAT-10, famille: DAT, texte: "Quel est le taux de détention de l'épargne par catégorie de client et par segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "epargne"}], "dimensions": ["categorie_client", "segment"]}}
+  - {id: DAT-11, famille: DAT, texte: "Comment évolue le débit mensuel moyen mois après mois ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "debit_moyen"}], "dimensions": ["mois"]}}
+  - {id: DAT-12, famille: DAT, texte: "Comment évolue le nombre moyen de crédits mensuels par mois selon le segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "freq_credit_moyenne"}], "dimensions": ["mois", "segment"]}}
+  - {id: DAT-13, famille: DAT, texte: "Quel est le débit moyen des clients à fort risque de départ, par tranche d'âge ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "debit_moyen"}], "dimensions": ["tranche_age"], "filtres": [{"champ": "score_attrition", "op": ">", "valeur": 0.7}]}}
+  - {id: DAT-14, famille: DAT, texte: "Quel est le crédit moyen des clients sans engagement, par segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "credit_moyen"}], "dimensions": ["segment"], "filtres": [{"champ": "top_engagement", "op": "=", "valeur": false}]}}
+  - {id: DAT-15, famille: DAT, texte: "Quel est le score d'attrition moyen de chaque âge parmi les clients Premium ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_attrition_moyen"}], "dimensions": ["age"], "filtres": [{"champ": "segment", "op": "=", "valeur": "Premium"}]}}
+  - {id: DAT-16, famille: DAT, texte: "Quelle est la part de clients sans mouvement selon l'âge ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "part_sans_mouvement"}], "dimensions": ["age"]}}
+  - {id: DAT-17, famille: DAT, texte: "Quelle est l'appétence moyenne pour le crédit PPO de chaque tranche d'âge ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "ppo"}], "dimensions": ["tranche_age"]}}
+  - {id: DAT-18, famille: DAT, texte: "Quelle est l'appétence moyenne pour l'application de chaque wilaya ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "appli"}], "dimensions": ["wilaya"]}}
+  - {id: DAT-19, famille: DAT, texte: "Quel est le taux de détention du crédit PPI par agence ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "ppi"}], "dimensions": ["agence"]}}
+  - {id: DAT-20, famille: DAT, texte: "Quelle part des clients de plus de 60 ans détient une carte, par segment ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "taux_detention", "produit": "carte"}], "dimensions": ["segment"], "filtres": [{"champ": "age", "op": ">", "valeur": 60}]}}
+  - {id: DAT-21, famille: DAT, texte: "Quel est le débit mensuel moyen des détenteurs d'épargne, par mois ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "debit_moyen"}], "dimensions": ["mois"], "filtres": [{"champ": "detient_epargne", "op": "=", "valeur": true}]}}
+  - {id: DAT-22, famille: DAT, texte: "Quelle est la part de clients actifs dans chaque agence ?",
+    requete: {"outil": "donnees", "indicateurs": [{"nom": "part_actifs"}], "dimensions": ["agence"]}}

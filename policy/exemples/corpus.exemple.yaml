@@ -1,0 +1,7 @@
+# Exemple minimal conforme à policy/schemas/corpus.schema.json (le vrai corpus : policy/corpus_optimiseur.yaml).
+version: 1
+statut: brouillon
+questions:
+  - {"id": "DIR-01", "famille": "DIR", "texte": "Quel est l'effectif de chaque segment ?", "requete": {"outil": "donnees", "indicateurs": [{"nom": "nb_clients"}], "dimensions": ["segment"]}}
+  - {"id": "PRD-03", "famille": "PRD", "poste": "CDP_EPARGNE", "texte": "Quelle est l'appétence moyenne pour l'épargne selon la catégorie de client ?", "requete": {"outil": "donnees", "indicateurs": [{"nom": "score_appetence_moyen", "produit": "epargne"}], "dimensions": ["categorie_client"]}}
+  - {"id": "DAT-06", "famille": "DAT", "texte": "Combien de clients compte chaque âge ?", "requete": {"outil": "donnees", "indicateurs": [{"nom": "nb_clients"}], "dimensions": ["age"]}}

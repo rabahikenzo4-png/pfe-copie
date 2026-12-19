@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "graine": 42,
+  "budget": {
+    "population": 100,
+    "generations": 200,
+    "evaluations": 20000
+  },
+  "corpus": {
+    "statut": "brouillon",
+    "questions": 89
+  },
+  "reference": {
+    "objectifs": {
+      "couverture": 0.8,
+      "exposition": 120.5,
+      "complexite": 7
+    },
+    "domine": false
+  },
+  "hypervolume": {
+    "nsga2": 0.62,
+    "aleatoire": 0.41,
+    "glouton": 0.5
+  },
+  "solutions": [
+    {
+      "id": 1,
+      "objectifs": {
+        "couverture": 0.8,
+        "exposition": 120.5,
+        "complexite": 7
+      },
+      "couverture_par_famille": {
+        "DIR": 0.9,
+        "MKT": 0.8,
+        "PRD": 0.75,
+        "DAT": 0.85
+      },
+      "acces": {
+        "DIR": {
+          "IDENTIFIANT": "REFUSE",
+          "QUASI_ID": "AGREGE",
+          "REFERENTIEL": "AGREGE",
+          "ACTIVITE": "AGREGE",
+          "PRODUITS": "AGREGE",
+          "SCORE_ATTRITION": "AGREGE",
+          "SCORES_APPETENCE": "AGREGE",
+          "FLUX": "AGREGE"
+        },
+        "MKT": {
+          "IDENTIFIANT": "EXPORT_FINALISE",
+          "QUASI_ID": {
+            "mode": "AGREGE",
+            "export": true
+          },
+          "REFERENTIEL": "AGREGE",
+          "ACTIVITE": "AGREGE",
+          "PRODUITS": "AGREGE",
+          "SCORE_ATTRITION": {
+            "mode": "AGREGE",
+            "export": true
+          },
+          "SCORES_APPETENCE": {
+            "mode": "AGREGE",
+            "export": true
+          },
+          "FLUX": "REFUSE"
+        },
+        "PRD": {
+          "IDENTIFIANT": "REFUSE",
+          "QUASI_ID": "AGREGE",
+          "REFERENTIEL": "AGREGE",
+          "ACTIVITE": "AGREGE",
+          "PRODUITS": "AGREGE",
+          "SCORE_ATTRITION": "AGREGE",
+          "SCORES_APPETENCE": {
+            "mode": "AGREGE",
+            "portee": "produit_du_poste"
+          },
+          "FLUX": "REFUSE"
+        },
+        "DAT": {
+          "IDENTIFIANT": "PSEUDONYMISE",
+          "QUASI_ID": "GENERALISE",
+          "REFERENTIEL": "CLAIR",
+          "ACTIVITE": "CLAIR",
+          "PRODUITS": "CLAIR",
+          "SCORE_ATTRITION": "CLAIR",
+          "SCORES_APPETENCE": "CLAIR",
+          "FLUX": "CLAIR"
+        },
+        "AUD": {
+          "IDENTIFIANT": "REFUSE",
+          "QUASI_ID": "REFUSE",
+          "REFERENTIEL": "REFUSE",
+          "ACTIVITE": "REFUSE",
+          "PRODUITS": "REFUSE",
+          "SCORE_ATTRITION": "REFUSE",
+          "SCORES_APPETENCE": "REFUSE",
+          "FLUX": "REFUSE"
+        }
+      },
+      "preuves_z3": {
+        "ok": true,
+        "invariants": {
+          "aud_ne_voit_rien": true
+        }
+      }
+    }
+  ]
+}

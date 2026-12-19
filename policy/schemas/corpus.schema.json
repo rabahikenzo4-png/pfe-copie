@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sga.local/contrats/corpus.schema.json",
+  "title": "Corpus de questions de référence de l'optimiseur (P7.1)",
+  "description": "Questions métier par famille (DIR, MKT, PRD, DAT) utilisées par l'optimiseur NSGA-II pour mesurer la couverture d'une matrice d'accès. Chaque question porte une requête sémantique réelle (semantic/requete.schema.json, outil donnees). AUD n'a aucune question : aucune donnée client. Les règles de cohérence (indicateurs connus, produit, grain, poste) sont vérifiées par du code : tests/optimiseur/test_corpus.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "statut",
+    "questions"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "statut": {
+      "description": "brouillon : rédigé par l'assistant ; valide : relu avec l'encadrante.",
+      "enum": [
+        "brouillon",
+        "valide"
+      ]
+    },
+    "questions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "famille",
+          "texte",
+          "requete"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(DIR|MKT|PRD|DAT)-[0-9]{2}$"
+          },
+          "famille": {
+            "enum": [
+              "DIR",
+              "MKT",
+              "PRD",
+              "DAT"
+            ]
+          },
+          "poste": {
+            "description": "Poste de la famille qui pose la question ; obligatoire pour une question PRD sur un score d'appétence (la portée ABAC suit le produit du poste).",
+            "type": "string",
+            "pattern": "^[A-Z][A-Z_]*$"
+          },
+          "texte": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 300
+          },
+          "requete": {
+            "type": "object",
+            "required": [
+              "outil",
+              "indicateurs"
+            ],
+            "properties": {
+              "outil": {
+                "const": "donnees"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

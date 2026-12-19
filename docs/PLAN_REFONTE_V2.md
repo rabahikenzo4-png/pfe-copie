@@ -407,6 +407,19 @@ une base Docker déjà créée garde ses anciennes tables (inoffensives, seul `d
 **Critère de fin.** Front calculé en quelques minutes sur le portable, meilleur que l'aléatoire et le
 glouton en hypervolume, et une matrice choisie qui passe les preuves Z3.
 
+**Découpage retenu (2026-12-19), un commit par sous-étape sur `refonte/p7-optimiseur`.**
+P7.1 corpus et contrat du front ; P7.2 codage, réparation et objectifs (code pur, couverture comparée au vrai PDP) ;
+P7.3 problème pymoo ; P7.4 recherche aléatoire, recherche gloutonne et hypervolume ; P7.5 preuves Z3, commande
+`python -m sga.optimiseur`, propositions de matrice ; P7.6 documents et contrats import-linter. Décision : pas de gènes par
+produit pour PRD (la portée par produit reste une contrainte dure).
+
+**Réalisé en P7.1 :** `policy/corpus_optimiseur.yaml` (89 questions : DIR 22, MKT 22, PRD 23, DAT 22 ; AUD sans question), contrat
+`policy/schemas/corpus.schema.json` (+ exemple) et `docs/contrats/front.schema.json` (+ exemple), `tests/optimiseur/test_corpus.py` (chaque question
+passe `valider` du Copilot, grain compris ; aucun flux pour MKT et PRD ; poste PRD cohérent avec la portée ABAC ; groupes touchés).
+*Mesuré :* avec la matrice actuelle, DIR, MKT et PRD couvrent 100 % du corpus ; DAT 15 sur 22 (âge exact refusé : QUASI_ID en GENERALISE).
+Le signal d'optimisation vient donc surtout de la baisse de couverture quand l'exposition diminue, pas d'un gain à chercher.
+*Limite :* corpus BROUILLON rédigé par l'assistant (statut `brouillon`), à valider avec l'encadrante.
+
 ---
 
 ### P8 — RAG recâblé

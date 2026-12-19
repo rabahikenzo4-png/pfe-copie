@@ -1,0 +1,275 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sga.local/contrats/front.schema.json",
+  "title": "Front de Pareto de l'optimiseur de matrice (P7)",
+  "description": "Sortie de `python -m sga.optimiseur front` (reports/phase7_front.json), lue par la page AUD « front de Pareto » (P9). Couverture à maximiser, exposition et complexité à minimiser. Chaque solution est une matrice COMPLÈTE (même forme que `acces` de policy/matrice.yaml) et ses preuves Z3. Le DPO choisit : rien n'est appliqué automatiquement.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "graine",
+    "budget",
+    "corpus",
+    "reference",
+    "hypervolume",
+    "solutions"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "graine": {
+      "type": "integer"
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "population",
+        "generations",
+        "evaluations"
+      ],
+      "properties": {
+        "population": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "generations": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "evaluations": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "corpus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "statut",
+        "questions"
+      ],
+      "properties": {
+        "statut": {
+          "enum": [
+            "brouillon",
+            "valide"
+          ]
+        },
+        "questions": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "reference": {
+      "description": "La matrice actuelle (policy/matrice.yaml) évaluée avec les mêmes objectifs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "objectifs",
+        "domine"
+      ],
+      "properties": {
+        "objectifs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "couverture",
+            "exposition",
+            "complexite"
+          ],
+          "properties": {
+            "couverture": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "exposition": {
+              "type": "number",
+              "minimum": 0
+            },
+            "complexite": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "domine": {
+          "type": "boolean"
+        }
+      }
+    },
+    "hypervolume": {
+      "description": "Objectifs normalisés, point de référence fixe ; plus grand = meilleur.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nsga2",
+        "aleatoire",
+        "glouton"
+      ],
+      "properties": {
+        "nsga2": {
+          "type": "number",
+          "minimum": 0
+        },
+        "aleatoire": {
+          "type": "number",
+          "minimum": 0
+        },
+        "glouton": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "solutions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "objectifs",
+          "couverture_par_famille",
+          "acces",
+          "preuves_z3"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "objectifs": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "couverture",
+              "exposition",
+              "complexite"
+            ],
+            "properties": {
+              "couverture": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "exposition": {
+                "type": "number",
+                "minimum": 0
+              },
+              "complexite": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "couverture_par_famille": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "DIR",
+              "MKT",
+              "PRD",
+              "DAT"
+            ],
+            "properties": {
+              "DIR": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "MKT": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "PRD": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "DAT": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "acces": {
+            "type": "object",
+            "minProperties": 5,
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "REFUSE",
+                      "AGREGE",
+                      "GENERALISE",
+                      "PSEUDONYMISE",
+                      "CLAIR",
+                      "EXPORT_FINALISE"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "mode"
+                    ],
+                    "properties": {
+                      "mode": {
+                        "enum": [
+                          "REFUSE",
+                          "AGREGE",
+                          "GENERALISE",
+                          "PSEUDONYMISE",
+                          "CLAIR",
+                          "EXPORT_FINALISE"
+                        ]
+                      },
+                      "export": {
+                        "type": "boolean"
+                      },
+                      "portee": {
+                        "enum": [
+                          "toutes",
+                          "produit_du_poste"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "preuves_z3": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ok",
+              "invariants"
+            ],
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              },
+              "invariants": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

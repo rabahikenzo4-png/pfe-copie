@@ -1,4 +1,4 @@
-# CHECKPOINT : reprise de la refonte, P6 terminée (P6.8 faite), reste la fusion dans `main`
+# CHECKPOINT : reprise de la refonte, P6 fusionnée dans `main`, P7 en cours (P7.1 faite)
 
 > **Écrit le 2026-12-19**, à la fin de la phase P6 (P6.1 à P6.7 commitées, P6.8 faite, branche `refonte/p6-semantique`). **Lire d'abord la section 0.** À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
@@ -103,6 +103,13 @@
 - **Motifs de refus** : la correspondance PDP -> contrat reste à écrire (`portee` -> `abac`, etc.). `finalite` n'est pas dans la liste du
   contrat : l'ajouter à `api.md` avec le code.
 
+### P7 en cours (branche `refonte/p7-optimiseur`, depuis `main`)
+Plan et découpage : `docs/PLAN_REFONTE_V2.md` (P7, « Découpage retenu »). **P7.1 faite** : corpus de 89 questions (brouillon), contrats `corpus` et `front`.
+Prochaine étape : **P7.2** (`sga.optimiseur.{codage,reparation,objectifs}`). Définition de la couverture à reprendre : une question est couverte si
+`calculer_contexte` puis `valider` l'acceptent pour le principal du poste (voir `test_couverture_de_la_matrice_actuelle`) ; en P7.2 l'écrire en code rapide
+(modes minimaux requis par groupe) et le comparer au vrai PDP sur 500 matrices tirées au hasard. Décision prise : pas de gènes par produit pour PRD.
+Question ouverte n° 8 (optimiseur hors ligne, écart au cahier) toujours à valider par l'encadrante.
+
 ## 1. État en un coup d'œil
 
 | Phase | Contenu | État | Commit |
@@ -115,7 +122,7 @@
 | **P4** | Anti-inférence transactionnelle, pool de connexions, limite sur `/ask` | fait | `971c198` |
 | **P5** | Client LLM mock/local/remote, embeddings | fait | `65779a1` |
 | **P6** | Couche sémantique et nouveau pipeline | **fait** sur `refonte/p6-semantique`, à fusionner (voir section 0) | P6.1 : `c35335c` ; P6.8 : voir `git log` |
-| P7 | Optimiseur NSGA-II de la matrice | à faire | |
+| P7 | Optimiseur NSGA-II de la matrice | **en cours** sur `refonte/p7-optimiseur` : P7.1 faite (corpus, contrat du front) | voir `git log` |
 | P8 | RAG recâblé | à faire | |
 | P9 | Frontend par famille | à faire | |
 | P10 | Mesures et rapport | à faire | |

@@ -15,6 +15,8 @@ SCHEMAS = {
     "utilisateurs": RACINE / "policy" / "schemas" / "utilisateurs.schema.json",
     "requete": RACINE / "semantic" / "requete.schema.json",
     "modele": RACINE / "semantic" / "modele.schema.json",
+    "corpus": RACINE / "policy" / "schemas" / "corpus.schema.json",
+    "front": RACINE / "docs" / "contrats" / "front.schema.json",
 }
 EXEMPLES = {
     "catalogue": RACINE / "policy" / "exemples" / "catalogue.exemple.yaml",
@@ -22,6 +24,9 @@ EXEMPLES = {
     "utilisateurs": RACINE / "policy" / "exemples" / "utilisateurs.exemple.yaml",
     "modele": RACINE / "semantic" / "exemples" / "modele.exemple.yaml",
     "modele_reel": RACINE / "semantic" / "modele.yaml",
+    "corpus": RACINE / "policy" / "exemples" / "corpus.exemple.yaml",
+    "corpus_reel": RACINE / "policy" / "corpus_optimiseur.yaml",
+    "front": RACINE / "docs" / "contrats" / "front.exemple.json",
 }
 REQUETES = RACINE / "semantic" / "exemples" / "requetes.exemple.json"
 FAMILLES = ("DIR", "MKT", "PRD", "DAT", "AUD")
@@ -165,3 +170,22 @@ def test_compte_non_conforme_refuse(champ):
 def test_requete_non_conforme_refusee(requete):
     with pytest.raises(ValidationError):
         validateur("requete").validate(requete)
+
+
+# --- Optimiseur (P7.1) ----------------------------------------------------------------------------
+def test_front_exemple_reprend_la_matrice_actuelle_et_refuse_une_solution_sans_preuve():
+    front = charger("front")
+    reelle = yaml.safe_load((RACINE / "policy" / "matrice.yaml").read_text(encoding="utf-8"))
+    assert front["solutions"][0]["acces"] == reelle["acces"]
+    sans_preuve = {**front, "solutions": [{k: v for k, v in front["solutions"][0].items()
+                                           if k != "preuves_z3"}]}  # fmt: skip
+    with pytest.raises(ValidationError):
+        validateur("front").validate(sans_preuve)
+
+
+def test_corpus_refuse_une_question_hors_perimetre_ou_une_famille_inconnue():
+    corpus = charger("corpus")
+    q = corpus["questions"][0]
+    for alteration in ({"famille": "AUD"}, {"id": "DIR-1"}, {"requete": {"outil": "document"}}):
+        with pytest.raises(ValidationError):
+            validateur("corpus").validate({**corpus, "questions": [{**q, **alteration}]})
