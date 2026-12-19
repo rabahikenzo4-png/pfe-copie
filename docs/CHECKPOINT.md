@@ -1,11 +1,52 @@
 # CHECKPOINT : reprise de la refonte, P6 fusionnée dans `main`, P7 en cours (P7.2 faite)
 
-> **Écrit le 2026-12-19**, à la fin de la phase P6 (P6.1 à P6.7 commitées, P6.8 faite, branche `refonte/p6-semantique`). **Lire d'abord la section 0.** À lire en premier dans une nouvelle session, avec
+> **Écrit le 2026-12-19**, après P7.2 (branche `refonte/p7-optimiseur`). **Lire d'abord la section « REPRISE : P7.3 » ci-dessous**, puis la section 0 pour l'historique de P6. À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
 
-## 0. P6 en cours : où on en est et comment reprendre
+## REPRISE : P7.3 (nouvelle session)
+
+**État** : `main` = P0 à P6 (P6 fusionnée en avance rapide, rien poussé). Branche de travail `refonte/p7-optimiseur` (depuis `main`), **P7.1 (`8336168`) et P7.2 (`b9ec566`) commitées**,
+arbre propre au moment de l'écriture (ce fichier peut être modifié et non commité : `git status`). Suite sans bases : 1106 verts, couverture 100 %, `ruff` et `lint-imports` (3 contrats) verts.
+Dernière suite avec PostgreSQL et Neo4j : fin de P6.8 (1225 verts) ; P7 ne touche pas à la base.
+
+**Plan de P7** (détail et « Réalisé en P7.1 / P7.2 » : `docs/PLAN_REFONTE_V2.md`, ADR 0017 corrigé) :
+P7.1 corpus et contrat du front (fait) ; P7.2 codage, couverture rapide, objectifs (fait) ; **P7.3 problème pymoo (à faire)** ; P7.4 recherche aléatoire, gloutonne, hypervolume ;
+P7.5 preuves Z3, commande `python -m sga.optimiseur front|proposer`, `reports/phase7_front.json` ; P7.6 documents. Un commit par sous-étape, accord avant fusion dans `main`, ne rien pousser.
+
+**API déjà écrite (`backend/src/sga/optimiseur/`, 100 % de branches, aucun import LLM)** :
+- `corpus.charger_corpus() -> list[Question]` (`id, famille, poste, texte, requete`), validé par `policy/schemas/corpus.schema.json`. 89 questions : DIR 22, MKT 22, PRD 23, DAT 22 (brouillon).
+- `espace.Espace(catalogue, gabarit_matrice)` : `genes` (26, `Gene(famille, groupe, modes)` rangés du plus protecteur au plus exposé), `bornes` (indice max par gène, borne basse 0), `taille` (502 096 953 744),
+  `aleatoire(rng: numpy Generator)`, `reparer(x)` (borne les indices, accepte des flottants, `ValueError` si longueur fausse), `depuis_matrice(m)`, `vers_matrice(x)`, `modes(x)`. Un individu `x` est un tuple de 26 entiers.
+- `couverture.analyser(question, modele, matrice) -> Besoin`, `couverture.Couverture(besoins, modele, matrice).par_famille(modes)` (0,7 ms par évaluation).
+- `objectifs.Evaluateur(espace, couverture).evaluer(x) -> Objectifs(couverture, exposition, complexite, par_famille)` ; `.minimiser()` = `(1 - couverture, exposition, complexité)` : **c'est le vecteur à donner à pymoo**.
+- `reference.couverture_reference(matrice, modele, questions)` : vrai chemin du Copilot (lent), pour vérifier.
+- Montage type (voir `tests/optimiseur/conftest.py`) : `modele = charger_modele()`, `matrice = charger_matrice()`, `espace = Espace(modele.catalogue, matrice)`,
+  `couv = Couverture([analyser(q, modele, matrice) for q in charger_corpus()], modele, matrice)`, `ev = Evaluateur(espace, couv)`.
+
+**Valeurs de référence (matrice actuelle `policy/matrice.yaml`)** : couverture 0,9205 (DIR, MKT, PRD à 1 ; DAT 15/22 car l'âge exact est refusé : QUASI_ID en GENERALISE), exposition 704, complexité 15.
+Domaines : `[REFUSE, AGREGE, CLAIR]` ou `[REFUSE, AGREGE, GENERALISE]` selon le groupe, réduits par `verifier_matrice` (ex. MKT QUASI_ID : `AGREGE, GENERALISE` seulement, car exportable).
+
+**À faire en P7.3** (`sga/optimiseur/nsga.py`, `tests/optimiseur/test_nsga.py`, `--cov=sga.optimiseur` déjà dans `pyproject.toml`) :
+- `pymoo` 0.6.2 installé. Problème en variables entières (`xl = 0`, `xu = espace.bornes`), 3 objectifs `ev.evaluer(x).minimiser()`. Échantillonnage, croisement et mutation sur entiers
+  (`IntegerRandomSampling`, `SBX`/`PM` avec `RoundingRepair`, ou opérateurs maison), puis `espace.reparer`. **`seed = 42`**.
+- Budget visé : population 100 x 200 générations = 20 000 évaluations, soit environ 15 s de calcul d'évaluation (quelques minutes au total sur le portable). Inclure la matrice actuelle dans la population initiale.
+- Sorties : front non dominé, reproductible avec la même graine (test), comparé à un calcul exhaustif sur un problème réduit (peu de gènes, tous les autres fixés).
+- Attention : pymoo fournit des flottants ; ne pas appeler `Evaluateur` sur des valeurs non réparées. Dédoublonner les solutions du front (indices identiques).
+
+**Décisions déjà prises avec l'utilisateur ou actées** : pas de gènes par produit pour PRD ; pas de bits d'export (fixés par le gabarit : l'export de MKT est une exigence métier) ; AUD, IDENTIFIANT, flux de MKT et PRD,
+portée par produit de PRD fixes ; GENERALISE n'est pas « plus ouvert » pour la couverture (il retire la forme exacte) ; le corpus est un brouillon à valider avec l'encadrante ; question ouverte n° 8 (optimiseur hors ligne,
+écart au cahier) toujours à valider par l'encadrante.
+
+**Pièges** : `uv run --no-sync` partout (OneDrive verrouille `.venv`) ; `yaml` n'existe que dans le venv du backend (pas dans le Python système) ; les fichiers `.sql` et `.sh` restent en LF ; les commits se terminent par
+`Co-Authored-By` du modèle en cours ; aucune ligne de plus de 100 caractères (`ruff`, y compris dans les docstrings) ; ne pas écrire de test qui ne peut pas échouer (un `or` tautologique a déjà été rattrapé en P7.2).
+
+**Pour reprendre** : (1) lire ce bloc, `CLAUDE.md`, la partie P7 de `docs/PLAN_REFONTE_V2.md`, l'ADR 0017 ; (2) `git status`, `git log --oneline | head -4` (attendu : `b9ec566` ou plus récent sur `refonte/p7-optimiseur`) ;
+(3) `cd backend ; uv run --no-sync pytest tests/optimiseur -q --no-cov` (41 tests, environ 13 s) ; (4) proposer un plan court de P7.3 si l'utilisateur ne l'a pas déjà validé (il a validé le découpage P7.1 à P7.6 le 2026-12-19) ;
+(5) finir la sous-étape par les commandes pour la lancer et la tester sur son PC (règle de l'utilisateur).
+
+## 0. P6 (terminée et fusionnée) : historique et décisions
 
 ### Décisions prises avec l'utilisateur (2026-12-18), à ne pas rediscuter
 1. **Le compilateur lit les tables `core.*` et `ref.*` avec de vraies jointures** (option B), pas la vue `copilot.client_360`.
@@ -70,7 +111,7 @@
 - Dernière suite complète (fin de P6.6, avec PostgreSQL et Neo4j) : la suite complète passe (voir le dernier commit), couverture 100 % ; `ruff` et `lint-imports` (4 contrats) verts.
   `tests/integration/test_iam_pg.py::test_connexion_revocation_et_journal_sur_postgresql` a échoué une fois dans la suite complète mais passe seul : instable, à surveiller.
 
-### Pour reprendre (nouvelle session) : après P6.8
+### Pour reprendre après P6.8 (historique ; pour P7, voir « REPRISE : P7.3 » en tête de fichier)
 1. Lire ce fichier, `CLAUDE.md`, la partie P6 de `docs/PLAN_REFONTE_V2.md` (P6.8) et `docs/contrats/api.md`. `git status` doit être propre sur `refonte/p6-semantique`.
 2. Pile : `docker ps` ; si arrêtée, section 3 (`docker compose -p sga-v2 ... up -d`). La base `sga` du conteneur a déjà le script 14 (droits de lecture) ; une base neuve le joue seule.
    Vérification rapide : `cd backend ; uv run --no-sync python scripts/essai_compilateur.py DIR` (résultat de 5 segments) et `... DIR --attaque max` (refus `extremum_interdit`).
@@ -102,12 +143,6 @@
   déclaré, et MIN/MAX sauf `MAX(date_calcul)` (dernier calcul de score).
 - **Motifs de refus** : la correspondance PDP -> contrat reste à écrire (`portee` -> `abac`, etc.). `finalite` n'est pas dans la liste du
   contrat : l'ajouter à `api.md` avec le code.
-
-### P7 en cours (branche `refonte/p7-optimiseur`, depuis `main`)
-Plan et découpage : `docs/PLAN_REFONTE_V2.md` (P7, « Découpage retenu »). **P7.1 et P7.2 faites** : corpus de 89 questions (brouillon), contrats `corpus` et `front` ; `sga.optimiseur.{corpus,espace,couverture,objectifs,reference}` (voir « Réalisé en P7.2 »).
-Prochaine étape : **P7.3** (problème pymoo, `sga/optimiseur/nsga.py` : `Espace.bornes` pour les bornes entières, `Evaluateur.evaluer(x).minimiser()` pour les objectifs, `Espace.reparer` pour la réparation, `seed = 42`).
-Décisions : pas de gènes par produit pour PRD ; pas de bits d'export (fixés par le gabarit).
-Question ouverte n° 8 (optimiseur hors ligne, écart au cahier) toujours à valider par l'encadrante.
 
 ## 1. État en un coup d'œil
 
