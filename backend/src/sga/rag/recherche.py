@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Literal
 
 import psycopg
 
@@ -66,6 +67,7 @@ def rechercher(
     seuil: float = SEUIL_DEFAUT,
     limite: int = LIMITE,
     candidats: int = CANDIDATS,
+    mode: Literal["hybride", "texte", "vecteur"] = "hybride",
 ) -> Resultat:
     """`conn` : connexion du rôle `sga_rag_reader` (DSN `settings.rag_dsn`). Lève `RechercheError`
     (`ExtraitNonVisible`, `ModeleIncompatible`) si un résultat est inutilisable."""
@@ -80,8 +82,12 @@ def rechercher(
             ("sga.produit", contexte.produit or ""),
         ):
             conn.execute("SELECT set_config(%s, %s, true)", (nom, valeur))
-        texte = _extraits(conn.execute(SQL_PLEIN_TEXTE, params).fetchall())
-        similaires = _extraits(conn.execute(SQL_VECTORIEL, params).fetchall())
+        # `mode` isole une des deux recherches : sert à l'évaluation (P8.6), jamais à la production.
+        texte, similaires = [], []
+        if mode != "vecteur":
+            texte = _extraits(conn.execute(SQL_PLEIN_TEXTE, params).fetchall())
+        if mode != "texte":
+            similaires = _extraits(conn.execute(SQL_VECTORIEL, params).fetchall())
     fusion = fusionner(texte, similaires, limite=len(texte) + len(similaires) or 1)
     verifier_modele(fusion, embedder.model)
     ensure_visible(fusion, corpus, contexte)

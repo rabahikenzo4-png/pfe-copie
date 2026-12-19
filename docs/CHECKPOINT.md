@@ -1,11 +1,15 @@
-# CHECKPOINT : reprise de la refonte, P0 à P7 dans `main`, P8 (RAG) en cours sur `refonte/p8-rag` (P8.1 à P8.5 faites, reprise à P8.6)
+# CHECKPOINT : reprise de la refonte, P0 à P7 dans `main`, P8 (RAG) en cours sur `refonte/p8-rag` (P8 terminée, non fusionnée : décision de l'utilisateur)
 
 > **Écrit le 2026-12-19**, après P8.2 (branche `refonte/p8-rag`). **Lire d'abord la section « REPRISE : P8.3 » ci-dessous**, puis « REPRISE : après P7 » (bilan de P7), puis la section 0 pour l'historique de P6. À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
 
-## P8.5 faite (définitions et explication des refus) : reprise à P8.6
+## P8.6 faite : P8 terminée (évaluation du RAG), fusion à décider
+
+**Réalisé** : `rag/evaluation/questions.json` (30 questions : 10 de réglage dont 2 hors corpus, 20 de mesure dont 4 hors corpus), `sga.rag.evaluation` (pur, 100 % : rappel@4, MRR, exactitude, `regler_seuil` = milieu des seuils optimaux, rapport), `python -m sga.rag evaluer [--sortie F]` (SGA_RAG_DSN lecteur, embeddings selon `EMBED_MODE`, trois modes : hybride, texte, vecteur ; écrit `reports/phase8_eval.json`), `rechercher(..., mode=)`. **Résultats réels** (nomic-embed-text, corpus brouillon ingéré dans la base `sga` locale avec ce modèle) : hybride rappel@4 0,94, MRR 0,89 ; plein texte 0,94 / 0,87 ; vecteurs 1,00 / 0,88. Seuil réglé 0,70 (`SEUIL_DEFAUT`), qui écarte 4/4 questions hors corpus mais perd 4 positives sur 16 à la mesure : les similarités du modèle sont serrées (0,61-0,81 le bon document, 0,58-0,68 hors corpus). **L'hybride n'apporte pas de gain mesurable ici** : à dire tel quel dans le rapport (ADR 0018, section Mesure). **Décision à prendre avec l'encadrante** : seuil plus bas (répondre plus, quitte à citer un extrait peu sûr) ou 0,70 ; refaire la mesure avec le corpus validé. Rapport relançable : `SGA_RAG_DSN=... uv run --no-sync python -m sga.rag evaluer`. **Suite** : fusion de `refonte/p8-rag` dans `main` (avance rapide, accord de l'utilisateur), puis P9 (frontend) et P10 (mesures). L'image Docker de l'API est périmée (`up -d --build api`).
+
+## P8.5 faite (définitions et explication des refus)
 
 **Réalisé** : `sga.rag.explication` (pur, 100 %) : tables `INDICATEUR_DOCUMENT` (indicateur -> `dico-*`, `nb_clients` exclu) et `MOTIF_DOCUMENT` (motif -> `politique-<motif>`), `definitions()` (coupées à 450 caractères, visibles du profil seulement), `reference_politique()`. `decrire`/`traduire` prennent `definitions=` (section « Définitions métier » du prompt n° 1, indicateurs visibles seulement) ; `interpreter(..., corpus=)` ; `reponse_refus(..., reference=)` ; l'audit `copilote_refus` garde l'identifiant (`reference`), jamais le texte. Contrat : `api.md` section 4. Suite complète : 1456 verts, 100 %. Un poste PRD voit dans la définition du taux de détention les noms des autres produits (accepté). **Reste : P8.6** (30 questions, rappel@4, MRR, réglage du seuil sur 10 et mesure sur 20, ADR 0018, plan).
 

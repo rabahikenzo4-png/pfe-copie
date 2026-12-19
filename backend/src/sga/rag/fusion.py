@@ -17,9 +17,11 @@ from sga.rag.corpus import Document
 K_RRF = 60  # constante de la fusion par rang réciproque
 LIMITE = 4  # extraits renvoyés au plus
 CANDIDATS = 20  # meilleurs extraits retenus par chacune des deux recherches
-# Seuil de similarité cosinus PROVISOIRE, jamais mesuré : il se règle en P8.6 sur 10 questions et se
-# mesure sur 20 autres (nomic-embed-text). Les embeddings `mock` ne prouvent aucune pertinence.
-SEUIL_DEFAUT = 0.5
+# Seuil de similarité cosinus (nomic-embed-text), réglé en P8.6 sur 10 questions (milieu des seuils
+# optimaux) puis mesuré sur 20 autres : voir `reports/phase8_eval.json` et l'ADR 0018. Les
+# similarités de ce modèle sont serrées (0,55 à 0,81) : le seuil écarte les questions hors corpus
+# mais perd 4 questions positives sur 16 à la mesure. Les embeddings `mock` ne prouvent rien.
+SEUIL_DEFAUT = 0.70
 
 
 class RechercheError(RuntimeError):

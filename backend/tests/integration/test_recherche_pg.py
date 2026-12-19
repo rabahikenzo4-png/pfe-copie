@@ -155,3 +155,15 @@ def test_modele_incompatible_leve_une_erreur():
 
     with pytest.raises(ModeleIncompatible):
         verifier_modele([Extrait(1, "d", 0, "t", "x", 0.9)], "y")
+
+
+def test_mode_texte_et_mode_vecteur_isolent_chaque_recherche(base, corpus):
+    ctx = Contexte("DAT", 3)
+    texte = chercher(base, corpus, "HMAC", ctx, seuil=-1.0, mode="texte")
+    assert texte.extraits and texte.extraits[0].id_document == "meth-pseudonymisation"
+    sans_mot = chercher(base, corpus, "zzzqqq", ctx, seuil=-1.0, mode="texte")
+    assert sans_mot.extraits == ()  # aucun mot commun : le plein texte seul ne renvoie rien
+    vecteur = chercher(base, corpus, "zzzqqq", ctx, seuil=-1.0, mode="vecteur")
+    assert vecteur.extraits  # le vecteur renvoie toujours les plus proches
+    hybride = chercher(base, corpus, "HMAC", ctx, seuil=-1.0)
+    assert hybride.candidats >= texte.candidats
