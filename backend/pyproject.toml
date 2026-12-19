@@ -37,7 +37,7 @@ packages = ["src/sga"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = """-ra --strict-markers --cov=sga.pdp --cov=sga.optimiseur \
+addopts = """-ra --strict-markers --cov=sga.pdp --cov=sga.optimiseur --cov=sga.rag \
 --cov=sga.securite.groupes --cov=sga.tools.chart \
 --cov=sga.auth.cles --cov=sga.auth.motdepasse --cov=sga.auth.limite --cov=sga.auth.erreurs \
 --cov=sga.auth.modele --cov=sga.auth.stockage --cov=sga.auth.jetons --cov=sga.auth.service \

@@ -81,3 +81,26 @@ forbidden_modules =
     httpx
     fastapi
 allow_indirect_imports = True
+
+# Le RAG (P8) lit, découpe, cherche : il peut calculer des embeddings (sga.llm.embed, protocole
+# `Embedder`) mais n'appelle jamais le LLM de génération et ne dépend d'aucun SDK de LLM.
+[importlinter:contract:rag-sans-generation]
+name = Le RAG n'importe aucun LLM de génération
+type = forbidden
+source_modules =
+    sga.rag
+forbidden_modules =
+    sga.llm.traduction
+    sga.llm.client
+    sga.llm.mock
+    sga.llm.factory
+    sga.llm.wiring
+    ollama
+    openai
+    anthropic
+    langchain
+    langchain_core
+    litellm
+    transformers
+    llama_cpp
+allow_indirect_imports = True

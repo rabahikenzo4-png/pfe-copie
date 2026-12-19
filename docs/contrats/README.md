@@ -14,6 +14,7 @@ Ces six contrats permettent aux phases P1 à P9 d'avancer en parallèle sans se 
 | Routes de l'API | `docs/contrats/api.md` | — | P3, P6, P9 |
 | Corpus de l'optimiseur (ajouté en P7.1) | `policy/schemas/corpus.schema.json` | `policy/exemples/corpus.exemple.yaml` (et le vrai `policy/corpus_optimiseur.yaml`) | P7 |
 | Front de Pareto (ajouté en P7.1) | `docs/contrats/front.schema.json` | `docs/contrats/front.exemple.json` | P7, P9 (page AUD) |
+| Document du RAG (ajouté en P8.1) | `rag/document.schema.json` (en-tête YAML) | `rag/exemples/document.exemple.md` (et les vrais `rag/corpus/*.md`) | P8, P9 |
 | Modèle sémantique (ajouté en P6.1) | `semantic/modele.schema.json` | `semantic/exemples/modele.exemple.yaml` (et le vrai `semantic/modele.yaml`) | P6, P7 |
 
 **Évolution du contrat du catalogue (P1).** Deux champs optionnels ont été ajoutés à une colonne de flux :
