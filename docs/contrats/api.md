@@ -38,9 +38,10 @@
 |---|---|
 | `GET /health` | `{"status": "ok"}` |
 | `GET /moi` | `{"sub", "login", "nom", "prenom", "famille", "poste", "produit", "valid_until"}` |
-| `GET /mes-acces` *(phase P6)* | `{"famille", "habilitation", "groupes": [{"groupe", "mode", "export", "portee", "explication"}]}` |
+| `GET /mes-acces` | `{"famille", "famille_libelle", "poste_libelle", "produit", "habilitation", "finalites", "k", "valid_until", "groupes": [{"groupe", "libelle", "sensibilite", "mode", "export", "portee", "explication", "colonnes"}], "indicateurs": [{"nom", "libelle", "produits"}], "dimensions": [{"nom", "libelle"}]}` |
 | `GET /etat-llm` *(phase P5)* | `{"mode": "mock" \| "local" \| "remote", "disponible": bool}` |
-| `GET /mes-questions` *(phase P6)* | Historique et favoris de l'utilisateur |
+| `GET /mes-questions` | `{"questions": [{"audit_seq", "date", "question", "statut", "motif"}]}` : les 50 dernières questions de l'utilisateur, relues dans l'audit (`SGA_AUDITOR_DSN`, sinon `503 historique_indisponible`). Pas de favoris |
+| `POST /requete` | Corps : une requête sémantique (`semantic/requete.schema.json`). Même réponse et même chaîne que `/ask`, sans LLM, audit marqué `origine = requete`. 60 par minute et par utilisateur |
 
 ## 4. Copilot (P6)
 

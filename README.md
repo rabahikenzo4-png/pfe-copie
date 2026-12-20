@@ -1,37 +1,49 @@
 # Copilot Business Sécurisé — PFE Société Générale Algérie
 
-Copilot décisionnel Zero-Trust pour le siège (département Retail et Marketing) : PDP/PEP déterministes, Text-to-SQL gouverné,
-k-anonymat, anti-inférence, journal d'audit chaîné, authentification JWT interne, Neo4j, RAG sécurisé.
-Données **100 % synthétiques** (graine 42), rien ne sort de l'infrastructure locale.
+Copilot décisionnel Zero-Trust pour le siège : on pose une question en français, des règles fixes vérifient les
+droits, et la réponse arrive chiffrée ou le refus est expliqué. Le LLM **ne décide jamais des droits** et
+**n'écrit pas de SQL** : il traduit la question en une requête structurée, que le code contrôle puis compile.
 
-- Spécification : [`cahier_des_charges_et_architecture_technique_pfe_sga.md`](cahier_des_charges_et_architecture_technique_pfe_sga.md)
-- **Refonte v2 en cours** : décisions dans [`docs/RAPPORT_EXPERT_REFONTE_2.md`](docs/RAPPORT_EXPERT_REFONTE_2.md),
-  plan détaillé dans [`docs/PLAN_REFONTE_V2.md`](docs/PLAN_REFONTE_V2.md) (phases P0 à P10)
-- Contrats figés (formats YAML, jeton, requête sémantique, API) : [`docs/contrats/`](docs/contrats/)
-- Décisions d'architecture : [`docs/adr/`](docs/adr/) (0001 à 0011 : existant ; 0012 à 0021 : refonte)
-- Règles de travail : [`CLAUDE.md`](CLAUDE.md)
+Données **100 % synthétiques** (graine 42) : aucune donnée client réelle.
 
-## État d'avancement
+## État du projet
 
-| Étape | Contenu | État |
+| Phase | Contenu | État |
 |---|---|---|
-| Existant | Phases 0 à 8 du cahier (PDP Z3, sql_guard, audit, RAG, anti-inférence) | livré, en cours de refonte |
-| Étape 0 v1 | Correctifs de sécurité rapides (D1, D3, D4, D6) | fait |
-| **P0** | Suppression de midPoint, Keycloak et du parcours RH ; contrats figés ; socle Docker allégé | **fait** |
-| **P1** | Catalogue des données, schémas `ref` et `core`, générateur au format long, vue matérialisée `copilot.client_360` | **fait** (l'ancien schéma coexiste jusqu'à P6) |
-| **P2** | Matrice d'accès (`policy/matrice.yaml`), PDP par famille (`sga.pdp.acces`), SoD, 15 invariants prouvés par Z3 | **fait** (l'ancien PDP coexiste jusqu'à P6) |
-| **P3** | Authentification interne : jetons RS256, comptes `iam.*`, chargeur YAML, connexion durcie, révocation, API AUD des comptes | **fait** (`/ask` reste sur l'ancien pipeline jusqu'à P6) |
-| P4 à P10 | Anti-inférence, client LLM, couche sémantique, optimiseur, RAG, frontend, mesures | à faire |
+| P0 à P3 | Socle, données, matrice d'accès prouvée par Z3, authentification JWT | fait |
+| P4 à P6 | Anti-inférence, client LLM, couche sémantique Neo4j | fait |
+| P7 et P8 | Optimiseur NSGA-II de la matrice, RAG sécurisé | fait |
+| P9 | Frontend : connexion, accueil, Mes accès, Mes questions, Copilot | **en cours** (P9.0 et P9.1 faites) |
+| P9 (suite) | Pages par famille (tableau de bord, audit, produits, études, marketing), tests de bout en bout | à faire |
+| P10 | Mesures finales (dont le modèle sur la station) et rapport | à faire |
 
-Premiers comptes : `python -m sga.iam charger` (projette `policy/utilisateurs.yaml`), puis
-`python -m sga.iam mot-de-passe <login>` ; ou, en développement seulement (`SGA_ENV=dev`), le sélecteur de profils
-`/auth/demo/profils`. Voir l'ADR 0019.
+## Installer sur un nouveau PC (Windows 10 ou 11)
 
-## Démarrage
+Toutes les commandes sont en PowerShell. Comptez 16 Go de disque libre et 8 Go de RAM au minimum (12 Go conseillés).
 
-Prérequis : Git, [uv](https://docs.astral.sh/uv/), Docker Desktop (WSL2), [Ollama](https://ollama.com/) sur l'hôte.
+### Étape 1 — Installer les outils (une seule fois)
 
-`%UserProfile%\.wslconfig` conseillé sur le portable (12 Go de RAM) :
+```powershell
+winget install --id Git.Git -e
+```
+```powershell
+winget install --id astral-sh.uv -e
+```
+```powershell
+winget install --id OpenJS.NodeJS.LTS -e
+```
+```powershell
+winget install --id Docker.DockerDesktop -e
+```
+```powershell
+winget install --id Ollama.Ollama -e
+```
+
+Redémarrez le PC, puis **ouvrez Docker Desktop** et attendez qu'il affiche « Engine running ».
+Python n'est pas à installer : `uv` télécharge la bonne version (3.12) tout seul.
+
+Sur un PC de 12 Go ou moins, limitez la mémoire de Docker : créez le fichier `%UserProfile%\.wslconfig`
+avec ce contenu, puis redémarrez le PC.
 
 ```ini
 [wsl2]
@@ -40,41 +52,158 @@ processors=4
 swap=2GB
 ```
 
+### Étape 2 — Récupérer le projet
+
+Choisissez un dossier **hors de OneDrive** (OneDrive verrouille les fichiers de Python).
+
 ```powershell
-# 1. Générer les secrets (aucune valeur par défaut n'existe : l'API refuse de démarrer sans)
-cd backend
-uv sync
-uv run python -m sga.settings init            # écrit ..\.env (jamais commité, refuse d'écraser)
-uv run python -m sga.settings check           # valide la configuration (charger d'abord .env dans l'environnement)
-
-# 2. Infrastructure (ports publiés sur 127.0.0.1 uniquement)
-cd ..\infra
-docker compose --env-file ..\.env --profile light up -d --build     # PostgreSQL, Neo4j, API
-
-# 3. Modèles locaux
-ollama pull qwen2.5-coder:1.5b ; ollama pull nomic-embed-text
+git clone https://github.com/rabahikenzo4-png/pfe-copie.git C:\dev\pfe-copie
+```
+```powershell
+cd C:\dev\pfe-copie
 ```
 
-Le LLM de production tourne sur la station du binôme (RTX 5070), jointe par Tailscale : seul Ollama y est
-installé, jamais exposé avec `OLLAMA_HOST=0.0.0.0`. Voir l'ADR 0021 et la partie 15 du rapport v2.
+### Étape 3 — Installer les dépendances Python et générer les secrets
+
+```powershell
+cd backend
+```
+```powershell
+uv sync
+```
+```powershell
+uv run python -m sga.settings init
+```
+
+Cette dernière commande crée `.env` (mots de passe aléatoires) et `secrets\jwt-rs256.pem`. Ces deux fichiers
+ne sont **jamais** dans Git : chaque PC a les siens. Ne les copiez pas d'un PC à l'autre.
+
+### Étape 4 — Télécharger les modèles
+
+```powershell
+ollama pull nomic-embed-text
+```
+```powershell
+ollama pull qwen2.5-coder:1.5b
+```
+
+### Étape 5 — Démarrer les bases et les remplir
+
+```powershell
+cd ..\infra
+```
+```powershell
+docker compose -p sga-v2 --env-file ..\.env --profile light up -d --build postgres neo4j seed graph-seed
+```
+La première fois, cela prend plusieurs minutes (téléchargement des images, 50 000 clients synthétiques).
+Attendez la fin du remplissage :
+
+```powershell
+docker wait sga-v2-seed-1 sga-v2-graph-seed-1
+```
+Résultat attendu : deux lignes `0`.
+
+### Étape 6 — Créer les comptes et indexer les documents
+
+```powershell
+cd ..\backend
+```
+```powershell
+uv run python scripts/installer.py
+```
+Résultat attendu : 17 comptes créés, 40 documents ajoutés, « Installation terminée ».
+
+### Étape 7 — Lancer l'application (deux terminaux, depuis `C:\dev\pfe-copie`)
+
+Terminal 1, l'API :
+
+```powershell
+uv run --directory backend python scripts/dev_api.py --mock
+```
+
+Terminal 2, l'interface :
+
+```powershell
+npm --prefix frontend install
+```
+```powershell
+npm --prefix frontend run dev
+```
+
+Ouvrez **<http://localhost:3000>** (et non `127.0.0.1`, sinon la connexion échoue).
+
+### Étape 8 — Vérifier que tout marche
+
+1. Sur la page de connexion, « Mode démonstration » : choisissez **Direction et Pilotage**, puis **Nadia Amrani**.
+2. Ouvrez le **Copilot** (en haut à droite) et demandez : `Combien de clients par segment ?`
+3. Vous devez voir cinq segments (Mass Market ≈ 25 070 clients) et un graphique.
+
+## Les trois modes du LLM
+
+| Mode | Lancer l'API | Usage |
+|---|---|---|
+| `mock` | `... scripts/dev_api.py --mock` | Réponses enregistrées, instantanées, **seulement** pour les questions de `backend/tests/fixtures/llm/` |
+| `local` | `... scripts/dev_api.py` | Ollama du PC ; le petit modèle est lent et refuse parfois des questions simples |
+| `remote` | `LLM_MODE=remote` et `OLLAMA_BASE_URL=http://<station>:11434` dans `.env` | Modèle d'une station avec GPU, jointe par Tailscale (ADR 0021) |
+
+N'exposez jamais Ollama avec `OLLAMA_HOST=0.0.0.0`.
+
+## Les fois suivantes
+
+Ouvrez Docker Desktop, puis :
+
+```powershell
+docker start sga-v2-postgres-1 sga-v2-neo4j-1
+```
+
+Ensuite, les deux terminaux de l'étape 7 (sans `npm install`). Pour arrêter : `Ctrl+C` dans chaque terminal, puis
+
+```powershell
+docker stop sga-v2-postgres-1 sga-v2-neo4j-1
+```
+
+## En cas de problème
+
+| Message ou symptôme | Solution |
+|---|---|
+| `Cannot connect to the Docker daemon` | Ouvrir Docker Desktop et attendre « Engine running » |
+| `port is already allocated` (5432, 7474, 7687, 8000, 3000) | Arrêter le programme qui occupe le port (souvent un PostgreSQL déjà installé) |
+| `Access is denied` pendant `uv sync` | Sortir le projet de OneDrive, ou relancer la commande |
+| `.env existe déjà : rien n'est écrasé` | Normal si l'étape 3 a déjà été faite |
+| Mot de passe PostgreSQL ou Neo4j refusé après avoir régénéré `.env` | Les anciennes bases gardent les anciens mots de passe. Les effacer (données synthétiques, recréées à l'étape 5) : `docker compose -p sga-v2 --env-file ..\.env --profile light down -v` depuis `infra` |
+| `ollama` introuvable ou échec à l'étape 6 | Lancer l'application Ollama, puis refaire l'étape 4 |
+| Retour permanent à la page de connexion | Utiliser `http://localhost:3000` |
+
+## Comptes
+
+Les 17 comptes viennent de [`policy/utilisateurs.yaml`](policy/utilisateurs.yaml). Le mode démonstration
+(`SGA_ENV=dev`) permet de choisir un profil sans mot de passe. Pour définir un mot de passe (depuis `backend`) :
+
+```powershell
+uv run --env-file ..\.env python -m sga.iam mot-de-passe n.amrani
+```
 
 ## Tests
 
+Depuis `backend` :
+
 ```powershell
-cd backend
 uv run pytest; uv run lint-imports; uv run ruff check .
 ```
 
-`pytest` impose 100 % de couverture de branches sur `sga.pdp`, `sga.securite.*`, `sga.semantique` et les modules purs listés dans `pyproject.toml`.
-Les tests d'intégration (PostgreSQL, Neo4j) s'activent avec `SGA_TEST_DSN` et `SGA_TEST_NEO4J_URI` ;
-sans elles ils sont ignorés.
+Sans bases, les tests d'intégration sont ignorés. Pour les inclure, définir `SGA_TEST_DSN`
+(`postgresql://sga:<POSTGRES_PASSWORD>@127.0.0.1:5432/postgres`), `SGA_TEST_NEO4J_URI`
+(`bolt://127.0.0.1:7687`) et `SGA_NEO4J_PASSWORD`, avec les valeurs de `.env`. La suite complète dure environ 9 minutes.
 
-Benchmark de la phase 6 (Ollama requis, opt-in) : `SGA_EVAL=1 SGA_EVAL_ENFORCE=1 SGA_EVAL_DSN=<DSN sga_app_reader> uv run pytest tests/eval/ -v -s`.
+Vérifier la chaîne du journal d'audit :
 
-## Audit
+```powershell
+uv run --env-file ..\.env python -m sga.audit verify
+```
 
-Le journal d'audit est en ajout seul : `uv run python -m sga.audit verify` vérifie sa chaîne de hash.
+## Documentation
 
-## Frontend
-
-Next.js 14 + ECharts, phase P9 de la refonte (non commencé). Voir `frontend/README.md`.
+- Spécification : [`cahier_des_charges_et_architecture_technique_pfe_sga.md`](cahier_des_charges_et_architecture_technique_pfe_sga.md)
+- Décisions de la refonte : [`docs/RAPPORT_EXPERT_REFONTE_2.md`](docs/RAPPORT_EXPERT_REFONTE_2.md) et [`docs/adr/`](docs/adr/)
+- Plan par phases : [`docs/PLAN_REFONTE_V2.md`](docs/PLAN_REFONTE_V2.md) ; état détaillé : [`docs/CHECKPOINT.md`](docs/CHECKPOINT.md)
+- Contrats (formats, jeton, API) : [`docs/contrats/`](docs/contrats/)

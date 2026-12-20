@@ -275,7 +275,7 @@ def test_init_genere_la_cle_de_signature_a_cote_du_env_et_la_conserve(tmp_path, 
     valeurs = dict(
         ligne.split("=", 1) for ligne in cible.read_text("utf-8").splitlines() if "=" in ligne
     )
-    assert valeurs["SGA_JWT_PRIVATE_KEY_FILE"] == str(cle.resolve())
+    assert valeurs["SGA_JWT_PRIVATE_KEY_FILE"] == cle.resolve().as_posix()
     contenu = cle.read_bytes()
     cible.unlink()  # .env perdu : une nouvelle configuration réutilise la clé existante
     assert s.main(["init", str(cible)]) == 0

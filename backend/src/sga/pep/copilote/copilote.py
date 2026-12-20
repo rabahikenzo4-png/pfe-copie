@@ -36,7 +36,9 @@ from sga.rag.explication import reference_politique
 from sga.rag.fusion import ExtraitNonVisible, RechercheError
 from sga.securite.admission import GardeInference
 from sga.securite.groupes import DIFFERENCE
+from sga.semantique.contexte import calculer_contexte
 from sga.semantique.modele import ModeleSemantique
+from sga.semantique.validation import Rejet, RequeteValidee, valider
 
 EVENT_REQUETE = "copilote_requete"
 EVENT_REFUS = "copilote_refus"
@@ -106,6 +108,36 @@ class Copilote:
         except GrapheIndisponible as exc:
             raise ErreurApi(503, "semantique_indisponible", _DETAIL_503["semantique"]) from exc
 
+    def requete(self, principal: Principal, brute: dict[str, Any]) -> dict[str, Any]:
+        """Requête sémantique déjà formée (tableaux de bord) : la même chaîne que `ask`, sans LLM.
+
+        La requête vient du navigateur : elle est validée contre le contexte du profil comme une
+        sortie du LLM, puis suit le PDP, la compilation, l'anti-inférence et l'audit.
+        """
+        try:
+            return self._traiter_requete(principal, brute)
+        except GrapheIndisponible as exc:
+            raise ErreurApi(503, "semantique_indisponible", _DETAIL_503["semantique"]) from exc
+
+    def _traiter_requete(self, principal: Principal, brute: dict[str, Any]) -> dict[str, Any]:
+        maintenant = self.horloge()
+        contexte = calculer_contexte(
+            self.modele, self.moteur, principal, maintenant,
+            candidats=self.graphe.candidats(principal.famille), synonymes=(),
+        )  # fmt: skip
+        try:
+            if contexte.vide:
+                raise Refus("rbac", "contexte_vide", "Aucune donnée n'est ouverte à votre profil.")
+            try:
+                validee = valider(brute, contexte, self.modele)
+            except Rejet as rejet:
+                raise Refus("hors_perimetre", rejet.motif, rejet.explication) from rejet
+        except Refus as refus:
+            return self._refuser(principal, "", refus, origine="requete")
+        return self._executer_requete(
+            principal, "", brute, validee, maintenant, origine="requete"
+        )
+
     def _traiter(self, principal: Principal, question: str) -> dict[str, Any]:
         maintenant = self.horloge()
         try:
@@ -119,13 +151,23 @@ class Copilote:
             return self._repondre_documents(principal, texte, documentaire)
         except Refus as refus:
             return self._refuser(principal, question, refus)
-        requete = interp.requete
+        return self._executer_requete(principal, texte, interp.brute, interp.requete, maintenant)
 
+    def _executer_requete(
+        self,
+        principal: Principal,
+        texte: str,
+        brute: dict[str, Any],
+        requete: RequeteValidee,
+        maintenant: datetime,
+        **origine: str,
+    ) -> dict[str, Any]:
+        """PDP, compilation, contrôle du SQL, audit, anti-inférence, exécution."""
         decision = decider(requete, self.modele, self.moteur, principal, maintenant)
         if not decision.accordee:
             return self._refuser(
                 principal, texte, refus_de(decision), decision=decision.to_dict(),
-                requete=interp.brute,
+                requete=brute, **origine,
             )  # fmt: skip
 
         try:
@@ -136,13 +178,13 @@ class Copilote:
             controler_sql(compilation, self.modele, self.k)
         except Refus as refus:
             return self._refuser(
-                principal, texte, refus, decision=decision.to_dict(), requete=interp.brute
+                principal, texte, refus, decision=decision.to_dict(), requete=brute, **origine
             )  # fmt: skip
 
         seq = self._ecrire(
             principal, EVENT_REQUETE,
-            {"question": texte, "requete": interp.brute, "decision": decision.to_dict(),
-             "sql": compilation.sql, "relations": list(compilation.relations)},
+            {"question": texte, "requete": brute, "decision": decision.to_dict(),
+             "sql": compilation.sql, "relations": list(compilation.relations), **origine},
         )  # fmt: skip
         verdict = self.garde.admettre(
             principal.sub, compilation.groupes_sql, seq, maintenant, compilation.params
@@ -170,7 +212,7 @@ class Copilote:
             {"requete_audit_seq": seq, "lignes": len(resultat.lignes), "masques": resultat.masques},
         )  # fmt: skip
         return reponse_ok(
-            interp.brute, requete, resultat, self.modele, self.k,
+            brute, requete, resultat, self.modele, self.k,
             mode_llm=self.llm.mode, audit_seq=seq,
         )  # fmt: skip
 

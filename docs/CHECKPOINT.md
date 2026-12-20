@@ -1,9 +1,67 @@
-# CHECKPOINT : reprise de la refonte, P0 à P8 dans `main`, prochaine phase P9 (frontend, plan validé)
+# CHECKPOINT : reprise de la refonte, P0 à P8 dans `main`, P9 en cours (P9.0 et P9.1 faites, non commitées)
 
-> **Écrit le 2026-12-19**, après la fusion de P8 et la validation du plan de P9. **Lire d'abord la section « REPRISE : P9 » ci-dessous**, puis « P8.6 faite » (bilan du RAG), « REPRISE : après P7 » (bilan de P7) et la section 0 (historique de P6). À lire en premier dans une nouvelle session, avec
+> **Écrit le 2026-12-19**, après la fusion de P8 et la validation du plan de P9. **Lire d'abord le premier bloc « REPRISE » (2026-12-20)**, puis « REPRISE : P9 » pour le plan fonctionnel, puis « P8.6 faite » (bilan du RAG), « REPRISE : après P7 » (bilan de P7) et la section 0 (historique de P6). À lire en premier dans une nouvelle session, avec
 > `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
+
+## 2026-12-20 : installation vérifiée sur une copie neuve (README réécrit)
+
+`graph-seed` plantait (dossiers `semantic/` et `rag/` absents du conteneur : montés dans le compose) ; `backend/scripts/installer.py` crée les comptes et ingère le corpus ; `rag/corpus` forcé en LF ; `.env` généré avec des `/`. P9.0 et P9.1 commitées. La photo `frontend/public/facade-siege.jpg` n'est pas dans Git (autorisation à obtenir).
+
+## REPRISE : 2026-12-20, P9.0 et P9.1 faites sur `refonte/p9-frontend`, NON commitées (lire en premier)
+
+**État** : branche `refonte/p9-frontend` (partie de `main` 5ce9b46), rien de commité, rien poussé. Commit de P9.0 et
+P9.1 proposé à l'utilisateur, **pas encore accordé**. Non suivis à ne pas oublier : `docs/DESIGN.md`,
+`docs/PLAN_P9_FRONTEND.md`, `docs/maquettes/` (deux maquettes rejetées), `frontend/`.
+
+**Direction visuelle validée** : maquettes `sga-copilot-maquette`
+(connexion V4 avec sa photo, gabarit d'`index.html`). Consigne de l'utilisateur : reprendre le design, **réécrire le
+contenu d'après le projet** (ne rien afficher que le projet ne fait pas). Elles remplacent la partie visuelle de
+`PLAN_P9_FRONTEND.md`.
+
+**Fait**
+- P9.0 : `POST /requete` (chaîne de `/ask` sans LLM, audit `origine = requete`, 60/min), `GET /mes-acces`
+  (`pep/copilote/mes_acces.py`), `GET /mes-questions` (`audit/historique.py`, rôle `sga_auditor`, `SGA_AUDITOR_DSN`
+  ajouté à `.env.example`, au compose et au `.env` local). Contrat `api.md` à jour. Pas de favoris.
+- P9.1 : `frontend/` (Next.js 14, TanStack Query, ECharts, Montserrat local, TypeScript 5 : la 7 casse Next 14).
+  Connexion, accueil, Mes accès, Mes questions, Copilot, refus avec « Pourquoi ? ». CSS des maquettes, ni Tailwind ni
+  shadcn/ui (**ADR 0020 à mettre à jour**, avec l'ordre DIR/AUD/PRD/DAT/MKT).
+- `backend/scripts/dev_api.py [--mock]` : lance l'API avec `../.env` (`uv run --env-file` lit mal les chemins Windows).
+
+**Vérifié** : suite backend 1272 verts, couverture 100 %, 209 ignorés (dont l'intégration PostgreSQL, faute de
+`SGA_TEST_DSN`), 1 échec : `test_les_fichiers_du_corpus_sont_en_lf` (`rag/corpus` en CRLF sur le disque, LF dans Git ;
+fichiers non modifiés par P9). `next build` et `tsc` verts avant les dernières retouches, `tsc` vert après.
+Dans le navigateur, profil DIR `n.amrani` en `--mock` : connexion par profil de démonstration, réponse chiffrée avec
+graphique sur la vraie base, refus et explication.
+
+**Pas vérifié** : connexion par mot de passe, familles MKT/PRD/DAT/AUD, extraits documentaires et explication avec
+document de politique, expiration du jeton (rafraîchissement), Playwright.
+
+**Lancer** (depuis `pfe-copie`, voir `frontend/README.md`)
+- `docker start sga-v2-postgres-1 sga-v2-neo4j-1`
+- `uv run --no-sync --directory backend python scripts/dev_api.py --mock`
+- `npm --prefix frontend run dev` puis **`http://localhost:3000`** (pas 127.0.0.1 : Next réécrit l'hôte, cookies différents)
+
+**À savoir**
+- Le modèle local `qwen2.5-coder:1.5b` a refusé « Combien de clients par segment ? » (« aucun indicateur chiffré ») :
+  démonstration avec le modèle de la station (`remote`).
+- L'image Docker de l'API est périmée (`sga-v2-api-1` arrêtée).
+- `npm audit` signale des failles : à examiner avant P10.
+- Photo du siège et logo : autorisation à demander avant toute publication (`DESIGN.md` 10.6).
+
+**Reste** : P9.2 (tableau de bord DIR avec `/requete` : indicateurs, carte par wilaya, flux de janvier à mars seulement,
+export PDF), puis P9.3 AUD (routes `/aud/journal*` à écrire), P9.4 PRD et DAT, P9.5 MKT, P9.6 qualité.
+
+## Historique (dépassé) : 2026-12-20 matin, P9 pas commencée
+
+- `main` sur `5ce9b46`, rien poussé. Aucune ligne de code P9, aucune branche `refonte/p9-frontend`.
+- Non commités : `docs/DESIGN.md` (brief complet pour un designer), `docs/PLAN_P9_FRONTEND.md`, `docs/maquettes/`.
+- **Direction visuelle NON validée.** Deux maquettes rejetées par l'utilisateur. La partie visuelle de
+  `PLAN_P9_FRONTEND.md` (sections 2 à 4 et l'apport visuel de la section 5) et `maquettes/p9_maquette.html`
+  ne sont pas à reprendre. Attentes : `DESIGN.md` section 10.
+- Le plan fonctionnel du bloc « REPRISE : P9 » ci-dessous reste validé. P9.0 (backend : `/mes-acces`,
+  `/mes-questions`, `POST /requete`) ne dépend pas du design et peut commencer.
 
 ## REPRISE : P9 (frontend), plan validé par l'utilisateur le 2026-12-19
 
@@ -226,7 +284,7 @@ Suite de l'optimiseur : 79 tests verts, 100 % de branches sur `sga.optimiseur`, 
 | P9 | Frontend par famille | **plan validé** (2026-12-19), à commencer par P9.0 | voir « REPRISE : P9 » |
 | P10 | Mesures et rapport | à faire | |
 
-- **Dépôt** : `C:\Users\amelr\OneDrive\Desktop\projet\pfe-copie`. Branche `main` = P5 incluse ; travail en cours sur `refonte/p6-semantique`.
+- **Dépôt** : `<dossier du dépôt>`. Branche `main` = P5 incluse ; travail en cours sur `refonte/p6-semantique`.
   Les branches `refonte/p0-...` à `refonte/p3-...` existent encore (supprimables).
   **Rien n'a été poussé sur GitHub** (`origin` = `rabahikenzo4-png/pfe-copie`). Ne pousser que sur demande explicite.
 - **Identité Git locale** au dépôt : `rabahikenzo4-png` et son e-mail `noreply` GitHub. Commit racine sans passé :
@@ -396,5 +454,5 @@ la matrice actuelle dit non, ce qui bloque l'exemple « non-détenteurs d'éparg
 
 ## 9. Mémoire de l'assistant
 
-La mémoire de projet de l'assistant (`C:\Users\amelr\.claude\projects\C--Users-amelr-OneDrive-Desktop-projet\memory\`) contient un résumé à jour de ces décisions,
+La mémoire de projet de l'assistant (`hors dépôt`) contient un résumé à jour de ces décisions,
 mais **ce fichier et le dépôt font foi**. En cas de doute : `git log`, `docs/PLAN_REFONTE_V2.md`, puis la suite de tests.

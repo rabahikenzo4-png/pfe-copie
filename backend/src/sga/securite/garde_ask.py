@@ -16,6 +16,7 @@ from sga.auth.limite import LimiteDebit
 from sga.securite.file_attente import FileAttente, FilePleine
 
 REQUETES_PAR_MINUTE = 10
+TABLEAUX_PAR_MINUTE = 60  # /requete : pas de LLM, un écran en émet plusieurs
 LLM_ACTIFS = 2
 LLM_ATTENTE = 8
 LLM_DELAI_S = 30.0
@@ -53,3 +54,8 @@ def get_garde_ask() -> GardeAsk:
     return GardeAsk(
         LimiteDebit(REQUETES_PAR_MINUTE, 60.0), FileAttente(LLM_ACTIFS, LLM_ATTENTE, LLM_DELAI_S)
     )
+
+
+@lru_cache
+def get_limite_requetes() -> LimiteDebit:
+    return LimiteDebit(TABLEAUX_PAR_MINUTE, 60.0)

@@ -81,7 +81,12 @@ services:
     environment:
       SGA_NEO4J_URI: bolt://neo4j:7687
       SGA_NEO4J_PASSWORD: ${SGA_NEO4J_PASSWORD:?SGA_NEO4J_PASSWORD manquant (voir .env.example)}
+      SGA_RACINE: /depot
     command: ["python", "-m", "sga.graph", "seed"]
+    volumes:
+      - ../policy:/depot/policy:ro
+      - ../semantic:/depot/semantic:ro
+      - ../rag:/depot/rag:ro
     restart: "no"
 
   api:
@@ -100,8 +105,9 @@ services:
       SGA_JWT_KID: ${SGA_JWT_KID:?SGA_JWT_KID manquant (voir .env.example)}
       SGA_ENV: ${SGA_ENV:-prod}
       SGA_DEMO_SELECTOR: ${SGA_DEMO_SELECTOR:-0}
-      SGA_RACINE: /depot  # policy/ est monté en lecture seule
+      SGA_RACINE: /depot  # policy/, semantic/ et rag/ montés en lecture seule
       SGA_AUTH_DSN: postgresql://sga_auth:${SGA_AUTH_PASSWORD:?SGA_AUTH_PASSWORD manquant (voir .env.example)}@postgres:5432/${POSTGRES_DB:-sga}
+      SGA_AUDITOR_DSN: postgresql://sga_auditor:${SGA_AUDITOR_PASSWORD:?SGA_AUDITOR_PASSWORD manquant (voir .env.example)}@postgres:5432/${POSTGRES_DB:-sga}
       # Ollama tourne sur l'hôte (ou, en `remote`, sur la station via Tailscale) ; PostgreSQL et
       # Neo4j via le réseau Docker. Le mode `mock` n'est pas prévu ici (fixtures hors de l'image).
       LLM_MODE: ${LLM_MODE:-local}
@@ -127,6 +133,8 @@ services:
       - jwt_rs256
     volumes:
       - ../policy:/depot/policy:ro
+      - ../semantic:/depot/semantic:ro
+      - ../rag:/depot/rag:ro
     ports:
       - "127.0.0.1:8000:8000"
 

@@ -9,7 +9,6 @@ de l'environnement (fichier `.env`, hors Git). Générer un `.env` complet :
 
 from __future__ import annotations
 
-import base64
 import os
 import re
 import secrets
@@ -297,6 +296,7 @@ _DSN_PASSWORDS = {
     "SGA_INFERENCE_DSN": "SGA_INFERENCE_PASSWORD",
     "SGA_RAG_DSN": "SGA_RAG_READER_PASSWORD",
     "SGA_AUTH_DSN": "SGA_AUTH_PASSWORD",
+    "SGA_AUDITOR_DSN": "SGA_AUDITOR_PASSWORD",
 }
 CLE_PAR_DEFAUT = "../secrets/jwt-rs256.pem"
 
@@ -308,8 +308,7 @@ def generate_env(cle_privee: str = CLE_PAR_DEFAUT) -> dict[str, str]:
     values["SGA_JWT_KID"] = secrets.token_hex(8)
     values["SGA_ENV"] = "dev"  # le .env généré sert au développement local
     values["SGA_DEMO_SELECTOR"] = "1"
-    raw_key = base64.urlsafe_b64encode(secrets.token_bytes(32))
-    values["SGA_PSEUDO_HMAC_KEY"] = raw_key.decode().rstrip("=")
+    values["SGA_PSEUDO_HMAC_KEY"] = token()
     # 127.0.0.1 et non localhost : sous Windows, localhost vise d'abord ::1 (non publié).
     for dsn_var, password_var in _DSN_PASSWORDS.items():
         role = _ROLE_PASSWORDS[password_var]
@@ -335,7 +334,7 @@ def _init(path: Path) -> int:
     else:
         generer_cle_privee(cle)
         print(f"{cle} créé (clé RS256 de signature des jetons, hors Git).")
-    path.write_text(render_env(generate_env(str(cle))), encoding="utf-8")
+    path.write_text(render_env(generate_env(cle.as_posix())), encoding="utf-8")
     print(f"{path} créé (secrets aléatoires). À compléter avec les variables de .env.example.")
     return 0
 

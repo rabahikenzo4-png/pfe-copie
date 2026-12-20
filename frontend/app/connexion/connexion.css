@@ -1,0 +1,673 @@
+/* ==========================================================================
+   Société Générale Algérie — Connexion V4 (Façade réelle HD du siège)
+   Triade officielle : Rouge #E9041E · Noir #000000 · Blanc #FFFFFF
+   Photographie réelle haute définition (1210×1227), nettoyée des artefacts
+   (triangle rouge et branche retirés), reflets bleutés naturels préservés.
+   100 % autonome (aucune dépendance externe).
+   ========================================================================== */
+
+:root {
+  --sg-red: #E9041E;
+  --sg-red-dark: #C20319;
+  --sg-black: #000000;
+  --sg-obsidian: #080A0D;
+  --sg-ink: #111315;
+  --sg-muted: #5A6068;
+  --sg-line: #E3E5E8;
+  --sg-line-strong: #C9CDD2;
+  --sg-surface: #F7F7F8;
+  --font-sans: "Montserrat", "Avenir Next", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --demo-bar-h: 32px;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+
+
+
+/* ==========================================================================
+   Bandeau permanent de navigation comparatif (V1 / V2 / V3 / V4)
+   ========================================================================== */
+
+
+
+
+
+
+
+
+/* ==========================================================================
+   Layout principal : proportion ~1:1 calibrée sur le cliché HD du siège
+   ========================================================================== */
+.v4-screen {
+  min-height: 100vh;
+  padding-top: var(--demo-bar-h);
+  display: grid;
+  grid-template-columns: minmax(520px, 1.24fr) minmax(420px, 0.76fr);
+  background: #FFFFFF;
+  position: relative;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   Panneau gauche : Façade réelle HD + découpe diagonale signature SG
+   ========================================================================== */
+.v4-visual {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 28px 92px 34px 38px;
+  z-index: 2;
+}
+
+.v4-visual-bg {
+  position: absolute;
+  inset: 0 -28px 0 0;
+  overflow: hidden;
+  background: var(--sg-obsidian);
+  clip-path: polygon(0 0, 100% 0, 91% 100%, 0 100%);
+  z-index: 0;
+}
+
+.v4-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Cadrage précis : conserve 100 % de l'enseigne carrée réelle SG
+     dans le quart supérieur gauche avec les reflets bleutés du vitrage */
+  object-position: 22% 26%;
+  display: block;
+}
+
+/* Scrim léger : préserve la clarté des reflets bleutés et de la résille blanche,
+   puis se fond naturellement dans l'auvent sombre du rez-de-chaussée */
+.v4-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg,
+      rgba(8, 10, 13, 0.34) 0%,
+      rgba(8, 10, 13, 0.04) 14%,
+      rgba(8, 10, 13, 0.0) 22%,
+      rgba(8, 10, 13, 0.0) 56%,
+      rgba(8, 10, 13, 0.56) 74%,
+      rgba(8, 10, 13, 0.88) 90%,
+      rgba(8, 10, 13, 0.96) 100%),
+    linear-gradient(90deg,
+      rgba(8, 10, 13, 0.22) 0%,
+      rgba(8, 10, 13, 0.0) 26%);
+}
+
+/* Ruban architectural bicolore SG flush sur la découpe diagonale */
+.v4-ribbon {
+  position: absolute;
+  inset: 0 -28px 0 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.v4-ribbon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.v4-visual-top,
+.v4-visual-bottom {
+  position: relative;
+  z-index: 4;
+}
+
+.v4-visual-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 16px;
+}
+
+.v4-location-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: rgba(8, 10, 13, 0.78);
+  backdrop-filter: blur(8px);
+  border-left: 3px solid var(--sg-red);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.v4-photo-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  background: rgba(8, 10, 13, 0.62);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.v4-photo-tag::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--sg-red);
+}
+
+.v4-headline {
+  max-width: 490px;
+  color: #FFFFFF;
+}
+
+.v4-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #FFFFFF;
+  margin-bottom: 10px;
+}
+
+.v4-eyebrow::before {
+  content: "";
+  width: 28px;
+  height: 3px;
+  background: var(--sg-red);
+}
+
+.v4-headline h1 {
+  margin: 0 0 11px 0;
+  font-size: 32px;
+  line-height: 1.14;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.4);
+}
+
+.v4-headline p {
+  margin: 0;
+  font-size: 13.6px;
+  line-height: 1.56;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.v4-stats-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 20px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.v4-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 20px;
+  border-right: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.v4-stat:last-child {
+  border-right: 0;
+  padding-right: 0;
+}
+
+.v4-stat strong {
+  font-size: 13.8px;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+.v4-stat span {
+  font-size: 10.8px;
+  color: rgba(255, 255, 255, 0.74);
+}
+
+/* Barre horizontale SG de transition affichée uniquement sous 960px */
+.v4-mobile-bar {
+  display: none;
+}
+
+/* ==========================================================================
+   Panneau droit : Blanc pur, filet haut discret, filigrane H & formulaire
+   ========================================================================== */
+.v4-panel {
+  position: relative;
+  z-index: 1;
+  background: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 40px 46px 40px 62px;
+  overflow: hidden;
+}
+
+.v4-panel-accent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--sg-red) 0%, var(--sg-red) 28%, var(--sg-line) 28%, var(--sg-line) 100%);
+  pointer-events: none;
+}
+
+.v4-lattice-watermark {
+  position: absolute;
+  right: -12px;
+  bottom: -14px;
+  width: 210px;
+  height: auto;
+  opacity: 0.04;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.v4-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 396px;
+}
+
+/* Bloc de marque officiel SG vectoriel */
+.sg-official-lockup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 22px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--sg-line);
+}
+
+.sg-emblem {
+  flex-shrink: 0;
+  display: block;
+}
+
+.sg-official-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.sg-official-name {
+  font-size: 17.5px;
+  font-weight: 800;
+  letter-spacing: 0.055em;
+  color: var(--sg-black);
+}
+
+.sg-official-sub {
+  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.8px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--sg-red);
+  text-transform: uppercase;
+}
+
+.sg-official-sub::before {
+  content: "";
+  width: 18px;
+  height: 2px;
+  background: var(--sg-red);
+}
+
+.v4-form-head h2 {
+  margin: 0 0 5px 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--sg-black);
+}
+
+.v4-form-head p {
+  margin: 0 0 22px 0;
+  font-size: 13px;
+  color: var(--sg-muted);
+}
+
+.v4-form {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.v4-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v4-field label {
+  font-size: 11.2px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+  color: var(--sg-ink);
+}
+
+.v4-input-wrap {
+  position: relative;
+}
+
+.v4-input {
+  width: 100%;
+  padding: 11px 13px;
+  border: 1.5px solid var(--sg-line-strong);
+  border-radius: 2px;
+  background: #FFFFFF;
+  color: var(--sg-black);
+  font-size: 13.5px;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.v4-input.has-toggle {
+  padding-right: 42px;
+}
+
+.v4-input:hover {
+  border-color: #7D848D;
+}
+
+.v4-input:focus {
+  outline: none;
+  border-color: var(--sg-black);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.07);
+}
+
+.v4-pwd-toggle {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--sg-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+
+.v4-pwd-toggle:hover {
+  color: var(--sg-black);
+  background: var(--sg-surface);
+}
+
+.v4-pwd-toggle:focus-visible {
+  outline: 2px solid var(--sg-black);
+  outline-offset: 1px;
+}
+
+.v4-submit {
+  margin-top: 4px;
+  width: 100%;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--sg-red);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background 0.14s ease;
+}
+
+.v4-submit:hover {
+  background: var(--sg-red-dark);
+}
+
+.v4-submit-arrow {
+  transition: transform 0.14s ease;
+}
+
+.v4-submit:hover .v4-submit-arrow {
+  transform: translateX(3px);
+}
+
+.v4-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 24px 0 12px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7B828A;
+}
+
+.v4-divider::before,
+.v4-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--sg-line);
+}
+
+.v4-profiles-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.v4-profile-tile {
+  text-decoration: none;
+  border: 1px solid var(--sg-line-strong);
+  border-radius: 2px;
+  padding: 8px 4px;
+  text-align: center;
+  background: var(--sg-surface);
+  color: var(--sg-ink);
+  transition: all 0.14s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.v4-profile-tile strong {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.v4-profile-tile span {
+  font-size: 9.5px;
+  color: var(--sg-muted);
+}
+
+.v4-profile-tile:hover {
+  border-color: var(--sg-black);
+  background: var(--sg-black);
+  color: #FFFFFF;
+}
+
+.v4-profile-tile:hover span {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.v4-profile-tile.primary {
+  border-color: var(--sg-red);
+  background: #FFF3F4;
+  color: var(--sg-red);
+}
+
+.v4-profile-tile.primary:hover {
+  background: var(--sg-red);
+  color: #FFFFFF;
+}
+
+.v4-footer {
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid var(--sg-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--sg-muted);
+}
+
+.v4-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--sg-ink);
+}
+
+.v4-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #1A8C55;
+}
+
+/* ==========================================================================
+   Responsive : écrans compacts & mobiles
+   ========================================================================== */
+@media (max-width: 1180px) {
+  .v4-screen {
+    grid-template-columns: minmax(440px, 1.15fr) minmax(390px, 0.85fr);
+  }
+  .v4-visual {
+    padding: 26px 76px 30px 30px;
+  }
+  .v4-headline h1 {
+    font-size: 28px;
+  }
+  .v4-panel {
+    padding: 36px 34px 36px 46px;
+  }
+}
+
+@media (max-width: 960px) {
+  .v4-screen {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+  .v4-visual {
+    min-height: 440px;
+    width: 100%;
+    min-width: 0;
+    padding: 20px 18px 26px;
+    overflow: hidden;
+  }
+  .v4-visual-bg {
+    inset: 0;
+    clip-path: none;
+  }
+  .v4-photo {
+    object-position: 22% 18%;
+  }
+  .v4-scrim {
+    background:
+      linear-gradient(180deg,
+        rgba(8, 10, 13, 0.30) 0%,
+        rgba(8, 10, 13, 0.04) 18%,
+        rgba(8, 10, 13, 0.06) 40%,
+        rgba(8, 10, 13, 0.72) 64%,
+        rgba(8, 10, 13, 0.94) 100%);
+  }
+  .v4-ribbon,
+  .v4-panel-accent {
+    display: none;
+  }
+  .v4-visual-top {
+    padding-right: 0;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .v4-location-tag {
+    font-size: 10px;
+    padding: 5px 9px;
+  }
+  .v4-photo-tag {
+    font-size: 9.5px;
+    padding: 4px 8px;
+  }
+  .v4-visual-bottom {
+    margin-top: 132px;
+  }
+  .v4-mobile-bar {
+    display: block;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 4px;
+    z-index: 5;
+    background: linear-gradient(90deg, var(--sg-red) 0%, var(--sg-red) 49%, #FFFFFF 49%, #FFFFFF 51%, #000000 51%, #000000 100%);
+  }
+  .v4-headline {
+    max-width: 100%;
+  }
+  .v4-headline h1 {
+    font-size: 24px;
+  }
+  .v4-headline p {
+    font-size: 12.8px;
+  }
+  .v4-stats-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 12px;
+  }
+  .v4-stat {
+    padding-right: 8px;
+  }
+  .v4-stat strong {
+    font-size: 12.2px;
+  }
+  .v4-stat span {
+    font-size: 9.8px;
+    line-height: 1.3;
+  }
+  .v4-panel {
+    width: 100%;
+    min-width: 0;
+    padding: 28px 18px 34px;
+  }
+  .v4-card {
+    max-width: 100%;
+  }
+  .v4-lattice-watermark {
+    width: 130px;
+    opacity: 0.03;
+  }
+}
