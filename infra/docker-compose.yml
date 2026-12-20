@@ -22,6 +22,7 @@ services:
       SGA_RAG_READER_PASSWORD: ${SGA_RAG_READER_PASSWORD:?SGA_RAG_READER_PASSWORD manquant (voir .env.example)}
       SGA_RAG_WRITER_PASSWORD: ${SGA_RAG_WRITER_PASSWORD:?SGA_RAG_WRITER_PASSWORD manquant (voir .env.example)}
       SGA_AUTH_PASSWORD: ${SGA_AUTH_PASSWORD:?SGA_AUTH_PASSWORD manquant (voir .env.example)}
+      SGA_MKT_PASSWORD: ${SGA_MKT_PASSWORD:?SGA_MKT_PASSWORD manquant (voir .env.example)}
     # Réglages pour le portable (WSL2 plafonné à 5 Go) : voir RAPPORT_EXPERT_REFONTE_2, partie 15.2.
     command: ["postgres", "-c", "shared_buffers=256MB", "-c", "work_mem=16MB"]
     ports:
@@ -107,6 +108,7 @@ services:
       SGA_DEMO_SELECTOR: ${SGA_DEMO_SELECTOR:-0}
       SGA_RACINE: /depot  # policy/, semantic/ et rag/ montés en lecture seule
       SGA_AUTH_DSN: postgresql://sga_auth:${SGA_AUTH_PASSWORD:?SGA_AUTH_PASSWORD manquant (voir .env.example)}@postgres:5432/${POSTGRES_DB:-sga}
+      SGA_MKT_DSN: postgresql://sga_mkt:${SGA_MKT_PASSWORD:?SGA_MKT_PASSWORD manquant (voir .env.example)}@postgres:5432/${POSTGRES_DB:-sga}
       SGA_AUDITOR_DSN: postgresql://sga_auditor:${SGA_AUDITOR_PASSWORD:?SGA_AUDITOR_PASSWORD manquant (voir .env.example)}@postgres:5432/${POSTGRES_DB:-sga}
       # Ollama tourne sur l'hôte (ou, en `remote`, sur la station via Tailscale) ; PostgreSQL et
       # Neo4j via le réseau Docker. Le mode `mock` n'est pas prévu ici (fixtures hors de l'image).

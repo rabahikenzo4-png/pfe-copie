@@ -31,6 +31,11 @@ export const MOTIFS: Record<string, string> = {
   hors_perimetre: "Hors périmètre",
 };
 
+export const PRODUITS: Record<string, string> = {
+  cheque_115: "Compte chèque", devise_122: "Compte devise", ccp_128: "Compte CCP", pack: "Pack", epargne: "Épargne",
+  carte: "Carte", appli: "Application mobile", ppi: "Crédit immobilier", ppo: "Crédit consommation", moto: "Crédit moto", location: "Location",
+};
+
 export const dateFr = (iso: string) => new Date(iso).toLocaleDateString("fr-FR");
 
 export function libelleColonne(cle: string, acces?: MesAcces): string {

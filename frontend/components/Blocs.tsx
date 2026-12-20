@@ -33,7 +33,7 @@ export function Graphe({ option, hauteur = 260, description }: { option: object;
   return <div ref={zone} role="img" aria-label={description} style={{ height: hauteur }} />;
 }
 
-const NOMS = { DIR: "Direction et Pilotage", AUD: "Conformité et Audit" } as const;
+const NOMS = { DIR: "Direction et Pilotage", MKT: "Marketing et Fidélisation", PRD: "Produits et Digital", DAT: "Études et Data", AUD: "Conformité et Audit" } as const;
 
 /** Les pages d'une famille ne s'affichent que pour elle ; les droits sur les données restent à l'API. */
 export function Reserve({ attendue, famille, children }: { attendue: keyof typeof NOMS; famille?: string; children: React.ReactNode }) {

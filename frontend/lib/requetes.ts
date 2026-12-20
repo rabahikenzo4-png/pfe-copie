@@ -6,6 +6,7 @@ export interface RequeteSemantique {
   outil: "donnees";
   indicateurs: { nom: string; produit?: string }[];
   dimensions?: string[];
+  filtres?: { champ: string; op: string; valeur: string | number | boolean }[];
   limite?: number;
 }
 export type Ligne = Record<string, string | number | boolean | null>;

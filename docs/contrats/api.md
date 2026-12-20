@@ -92,14 +92,20 @@ Sans document pertinent (sous le seuil de similarité), `extraits` est vide et `
 
 Profil sans donnée ouverte (AUD) : le LLM n'est pas appelé, la question va directement à la recherche documentaire (audit : `requete.route = contexte_vide`). Sans document pertinent, ou sans recherche documentaire configurée, le refus `rbac` / `contexte_vide` d'origine s'applique.
 
-## 5. Marketing (P6 et P9)
+## 5. Marketing (P9.5)
 
 | Méthode et route | Rôle |
 |---|---|
-| `POST /mkt/campagnes` | Créer une campagne (`nom`) |
-| `POST /mkt/exports` | Demander un export : `{"id_campagne", "requete_semantique"}` ; renvoie l'aperçu agrégé |
-| `POST /mkt/exports/{id}/valider` | Validation par un **autre** membre MKT (SoD S2, sinon `403 sod_violation`) |
-| `GET /mkt/exports/{id}/fichier` | Fichier CSV, seulement après validation |
+| `GET /mkt/campagnes` | Campagnes et leurs exports (critères, effectif, demandeur, validateur) |
+| `POST /mkt/campagnes` | Créer une campagne : `{"nom"}` (3 à 80 caractères), `201` |
+| `POST /mkt/exports` | `{"id_campagne", "requete_semantique": {"outil": "donnees", "filtres": [...]}}` ; `{"statut": "ok", "id_export", "nb_lignes", "audit_seq"}`, ou un refus au format du Copilot (`k_anonymat`, `plafond`, `inference`…) |
+| `POST /mkt/exports/{id}/valider` | Validation par un **autre** membre MKT (SoD S2, sinon `403 sod_violation`) ; `409 deja_valide` |
+| `GET /mkt/exports/{id}/fichier` | CSV (`;`, UTF-8), par **l'auteur** seulement, après validation (`409 non_valide`) |
+
+Critères permis : `wilaya`, `tranche_age`, `score_attrition`, `score_appetence_*` (au moins un). Le fichier porte le
+radical, la tranche d'âge, la wilaya et les scores qui ont servi de critère. Entre 15 et 5 000 clients. La liste
+n'est jamais stockée : elle est relue à chaque téléchargement, droits revérifiés et téléchargement journalisé.
+L'aperçu passe par la chaîne du Copilot (k-anonymat, anti-recoupement). `503 campagnes_indisponibles` sans `SGA_MKT_DSN`.
 
 ## 6. Conformité et Audit (P3, P4, P7 et P9)
 
@@ -109,7 +115,7 @@ Profil sans donnée ouverte (AUD) : le LLM n'est pas appelé, la question va dir
 | `GET /aud/journal/verification` | Vérification de la chaîne de hachage |
 | `GET /aud/refus` | Refus agrégés par motif |
 | `GET /aud/alertes-inference` | Alertes d'attaque par différence |
-| `GET /aud/exports` | Exports de ciblage à contrôler |
+| `GET /aud/exports` | Exports de ciblage à contrôler (critères et validations, aucune ligne client) |
 | `GET /aud/comptes` | Comptes : poste, famille, statut, dernière connexion, échéance |
 | `POST /aud/comptes/{sub}/revocation` | `{"motif"}` (3 à 200 caractères) ; refusé sur son propre compte (SoD S1) ; invalide les jetons, ferme les sessions **et bloque le compte** ; réponse `{"sub", "revoque_le"}` |
 | `GET /aud/revues/{campagne}` | État de la revue des accès ; `campagne` au format `AAAA-T1` à `AAAA-T4` |
@@ -117,7 +123,7 @@ Profil sans donnée ouverte (AUD) : le LLM n'est pas appelé, la question va dir
 | `GET /aud/optimiseur/front` | Front de Pareto de la dernière exécution |
 | `POST /aud/optimiseur/choix` | Choix d'une matrice : produit une proposition de `matrice.yaml` (fusion par une autre personne, SoD S3) |
 
-**Réalisé en P9.3** (`sga.pep.conformite`) ; chaque consultation est inscrite au journal (`audit_consultation`) **avant** la lecture, `503` sinon. `/aud/exports` (P9.5) et `/aud/optimiseur/choix` ne sont pas réalisés.
+**Réalisé en P9.3** (`sga.pep.conformite`) ; chaque consultation est inscrite au journal (`audit_consultation`) **avant** la lecture, `503` sinon. `/aud/exports` est réalisé avec P9.5 ; `/aud/optimiseur/choix` ne l'est pas.
 
 - `GET /aud/journal?sub&type&verdict&du&au&page` : `{"total", "page", "taille": 50, "types": [...], "entrees": [{"seq", "date", "sub", "famille", "type", "verdict", "detail"}]}`, plus récentes d'abord ; `verdict` : `ok`, `refus`, `erreur`, `echec`, `alerte` ; `du`, `au` : `AAAA-MM-JJ` (UTC, inclus).
 - `GET /aud/journal/verification` : `{"ok", "entrees", "tete", "erreur", "seq_rompue"}`.

@@ -10,7 +10,7 @@ INIT = Path(__file__).resolve().parents[3] / "infra" / "postgres" / "init"
 SQL_FILES = [
     "00_extensions.sql", "03_roles.sql", "06_audit.sql", "09_schema_normalise.sql",
     "10_ref_donnees.sql", "11_client_360.sql", "12_iam.sql", "13_securite.sql",
-    "14_lecture_semantique.sql", "15_rag.sql",
+    "14_lecture_semantique.sql", "15_rag.sql", "16_mkt.sql",
 ]  # fmt: skip
 N = 300
 

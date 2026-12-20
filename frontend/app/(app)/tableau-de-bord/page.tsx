@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { Bloc, Graphe, Reserve } from "@/components/Blocs";
 import { api } from "@/lib/api";
-import { formater } from "@/lib/libelles";
+import { formater, PRODUITS } from "@/lib/libelles";
 import { Ligne, useRequete } from "@/lib/requetes";
 import type { MesAcces } from "@/lib/types";
 
@@ -16,10 +16,6 @@ const CARTES = [
   { cle: "taux_detention_appli", libelle: "Digitalisation", aide: "Détention de l’application mobile" },
   { cle: "score_attrition_moyen", libelle: "Score d’attrition moyen", aide: "De 0 (faible) à 1 (fort)" },
 ];
-const PRODUITS: Record<string, string> = {
-  cheque_115: "Compte chèque", devise_122: "Compte devise", ccp_128: "Compte CCP", pack: "Pack", epargne: "Épargne",
-  carte: "Carte", appli: "Application mobile", ppi: "Crédit immobilier", ppo: "Crédit consommation", moto: "Crédit moto", location: "Location",
-};
 const pourcent = (v: unknown) => Math.round(Number(v) * 1000) / 10;
 
 function Comparatif({ titre, dimension }: { titre: string; dimension: string }) {

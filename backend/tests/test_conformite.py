@@ -126,3 +126,7 @@ def test_pur_pagination_et_verdicts():
     assert verdict("auth_verrouillage", {}) == "echec" and verdict("iam_chargement", {}) == "ok"
     assert verdict("copilote_inference", {"raison": "unavailable"}) == "erreur"
     assert refus_par_motif([]) == [] and alertes([]) == []
+
+
+def test_un_export_refuse_est_un_refus_au_journal():
+    assert verdict("mkt_export_refus", {"motif": "sod"}) == "refus"

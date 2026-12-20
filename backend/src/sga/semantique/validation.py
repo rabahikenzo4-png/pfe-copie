@@ -130,6 +130,20 @@ def question_documentaire(requete: Any) -> str | None:
     return texte or None
 
 
+def filtres_valides(
+    requete: Any, contexte: Contexte, modele: ModeleSemantique
+) -> tuple[Filtre, ...]:
+    """Critères seuls (export de ciblage) : requête conforme, sans indicateur ni axe."""
+    if (
+        not isinstance(requete, dict)
+        or not _validateur().is_valid(requete)
+        or requete["outil"] != "donnees"
+        or set(requete) - {"outil", "filtres"}
+    ):
+        raise Rejet("requete_invalide", "Critères de ciblage mal formés.")
+    return _filtres(requete.get("filtres", []), contexte, modele)
+
+
 def valider(requete: Any, contexte: Contexte, modele: ModeleSemantique) -> RequeteValidee:
     """Lève `Rejet` au premier problème. Ne fait confiance à rien de ce que contient `requete`."""
     if not isinstance(requete, dict) or not _validateur().is_valid(requete):

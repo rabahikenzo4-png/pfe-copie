@@ -287,6 +287,7 @@ _ROLE_PASSWORDS = {
     "SGA_RAG_READER_PASSWORD": "sga_rag_reader",
     "SGA_RAG_WRITER_PASSWORD": "sga_rag_writer",
     "SGA_AUTH_PASSWORD": "sga_auth",
+    "SGA_MKT_PASSWORD": "sga_mkt",
 }
 _PLAIN = ("POSTGRES_PASSWORD", "SGA_NEO4J_PASSWORD")
 # DSN de l'API (hôte) -> variable du mot de passe de son rôle.
@@ -297,6 +298,7 @@ _DSN_PASSWORDS = {
     "SGA_RAG_DSN": "SGA_RAG_READER_PASSWORD",
     "SGA_AUTH_DSN": "SGA_AUTH_PASSWORD",
     "SGA_AUDITOR_DSN": "SGA_AUDITOR_PASSWORD",
+    "SGA_MKT_DSN": "SGA_MKT_PASSWORD",
 }
 CLE_PAR_DEFAUT = "../secrets/jwt-rs256.pem"
 

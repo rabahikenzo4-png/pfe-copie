@@ -1,9 +1,77 @@
-# CHECKPOINT : reprise de la refonte, P0 à P8 dans `main`, P9 en cours (P9.0 et P9.1 faites, non commitées)
+# CHECKPOINT : refonte, P0 à P8 dans `main` (local), P9 en cours (P9.0 à P9.3 poussées, P9.4 et P9.5 commitées, non poussées)
 
-> **Écrit le 2026-12-19**, après la fusion de P8 et la validation du plan de P9. **Lire d'abord le premier bloc « REPRISE » (2026-12-20)**, puis « REPRISE : P9 » pour le plan fonctionnel, puis « P8.6 faite » (bilan du RAG), « REPRISE : après P7 » (bilan de P7) et la section 0 (historique de P6). À lire en premier dans une nouvelle session, avec
-> `CLAUDE.md`, puis `docs/PLAN_REFONTE_V2.md` (plan détaillé de chaque phase) et les ADR 0012 à 0021.
-> Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
-> et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
+> À lire en premier dans une nouvelle session : le bloc « REPRISE : P9.6 » ci-dessous, puis `CLAUDE.md`, puis
+> `docs/PLAN_REFONTE_V2.md` et les ADR 0012 à 0021. Les blocs plus bas sont l'historique.
+
+## REPRISE : P9.6 (lire en premier), écrit le 2026-12-20
+
+- **P9.4 et P9.5 faites et commitées** sur `refonte/p9-frontend`, pas poussées.
+- P9.5 : pages `/segments`, `/retention`, `/campagnes`, `/audit/exports` ; API `/mkt/*` et `/aud/exports`
+  (`pep/mkt.py`, `pep/mkt_depot.py`, `semantique/export.py`) ; `infra/postgres/init/16_mkt.sql`, rôle `sga_mkt`,
+  `SGA_MKT_PASSWORD` et `SGA_MKT_DSN`. Contrat : `docs/contrats/api.md` partie 5.
+- **Base existante** : le compose exige `SGA_MKT_PASSWORD` ; ajouter les deux variables à `.env`, puis appliquer
+  `16_mkt.sql` et `ALTER ROLE sga_mkt LOGIN PASSWORD ...` (fait sur ce PC le 2026-12-20). Redémarrer l'API.
+- Vérifié en `mock` avec `u-mkt-02` (demande, téléchargement de 269 lignes), `u-mkt-03` (validation), `u-aud-01`.
+  La base locale garde la campagne « Essai de vérification ». `u-mkt-01` est bloqué (essais anciens).
+- **À valider avec l'encadrante** : critères d'export limités à wilaya, tranche d'âge et scores (ni segment ni
+  produits, l'exemple « sans épargne » est impossible) ; radical en clair ; refus sous 15 clients ; seul l'auteur
+  télécharge ; et les écarts DAT notés plus bas.
+- **Suite : P9.6** (qualité, Playwright), puis P10. Le bloc « REPRISE : P9.4 » reste valable pour Git et les pièges.
+
+## REPRISE : P9.5 (historique)
+
+- **P9.4 faite, NON commitée** (accord à demander) sur `refonte/p9-frontend` (HEAD `0354210`) : pages `/produit` (PRD) et
+  `/etudes` (DAT), frontend seulement. `tsc` vert ; `next build` vert avant une dernière retouche d'une ligne (libellés d'axe).
+  Vérifié en `mock` : `u-prd-01`, `u-prd-04` (sans score), `u-dat-01`, aucun blocage anti-recoupement observé sur ces parcours.
+  Tests backend non relancés (aucun fichier backend modifié).
+- **Écarts avec le rapport v2, à valider avec l'encadrante** : explorateur DAT **agrégé** (pas de lignes pseudonymisées :
+  nouvelle route et règles de k-anonymat pour des lignes à définir) ; DAT ne voit pas la wilaya (champ de forme `exacte`
+  dans `semantic/modele.yaml`, masqué par le mode GENERALISE) ; moto, location et pack sans modèle de score.
+- Requêtes enregistrées DAT : `localStorage` du navigateur (définition seulement).
+- **Ne pas lancer `next build` pendant que `npm run dev` tourne** : les deux écrivent dans `.next` (page sans style).
+- **Suite : P9.5 MKT** (`/mkt/*`, plan d'abord), puis P9.6 et P10. Le bloc « REPRISE : P9.4 » ci-dessous reste valable
+  pour Git, le lancement et les pièges.
+
+## REPRISE : P9.4 (historique)
+
+**Git**
+- Branche `refonte/p9-frontend`, HEAD `0354210` (P9.3), poussée sur `origin` (dépôt **public**). Commits P9 : `1e53a86` (P9.0, P9.1,
+  installation), `79f2404` (P9.2), `0354210` (P9.3).
+- Ce fichier est modifié et **non commité**. Ne rien commiter ni pousser sans demande.
+- `frontend/public/facade-siege.jpg` : **ne jamais commiter** sans autorisation de la banque (`git add -A -- . ':!frontend/public/facade-siege.jpg'`).
+- `origin/main` contient encore **l'ancien projet** (historique sans ancêtre commun). Remplacement proposé (en gardant
+  l'ancien sur une branche `ancienne-version`), **pas encore décidé** par l'utilisateur.
+
+**Prochaine étape : P9.4, pages Produits (PRD) et Études (DAT)**. Aucun code écrit. D'abord un plan court et l'accord de
+l'utilisateur. Attendu (rapport v2, partie 11 ; PLAN_REFONTE_V2, P9) : PRD = fiche produit, potentiel, ventes croisées,
+répartition du score ; DAT = explorateur pseudonymisé, profilage, requêtes enregistrées, **sans bouton d'export**.
+Vérifier d'abord ce que `/requete` permet réellement (indicateurs toujours agrégés, aucune ligne client), et la portée
+produit des postes PRD (`policy/matrice.yaml`). Ensuite P9.5 (MKT, `/mkt/*`), P9.6 (qualité, Playwright), P10.
+
+**Fait en P9**
+- DIR : `/tableau-de-bord`, `/carte` (58 wilayas, positions saisies à la main). AUD : `/audit/{journal,refus,comptes,revue,front}`,
+  routes `sga.pep.conformite`. Non faits : `/aud/exports` (avec P9.5), `/aud/optimiseur/choix`.
+- Briques à réutiliser : `frontend/lib/requetes.ts` (`useRequete`, en série, cache 10 min), `components/Blocs.tsx`
+  (`Bloc`, `Graphe`, `Reserve`, `Fenetre`), menu par famille dans `app/(app)/layout.tsx`, `middleware.ts` (matcher).
+
+**Vérifié (P9.3)** : 1304 tests verts, 209 ignorés (intégration sans `SGA_TEST_DSN`) ; suite complète avec bases non
+relancée depuis P9.0 à P9.3 (1481 verts avant P9.2). `tsc`, `next build` (avertissement connu de `jose`), navigateur en `mock`.
+
+**Lancer** (depuis le dossier du dépôt ; `.claude/launch.json` du dossier parent : `sga-api-mock`, `sga-web`)
+- `docker start sga-v2-postgres-1 sga-v2-neo4j-1`
+- `uv run --no-sync --directory backend python scripts/dev_api.py --mock`
+- `npm --prefix frontend run dev` puis `http://localhost:3000`
+
+**Pièges**
+- `requete` sans `limite` rend 50 lignes au plus (58 wilayas : `limite: 100`).
+- Calcul des groupes anti-inférence : délai 15 s (flux mensuels lents). Base : 12 mois de flux exposés, le dictionnaire n'en
+  décrit que 3 (à confirmer avec l'encadrante).
+- L'historique anti-recoupement grossit à chaque ouverture d'un tableau de bord, et le journal est relu en entier par les
+  pages d'audit : à mesurer en P10.
+- OneDrive peut abîmer `frontend/.next` : le supprimer. `uv run --no-sync`. Fichiers en CRLF sur le disque (patcher avec
+  `newline=''`), sauf `.sh`, `.sql`, `rag/**/*.md` en LF.
+- Le `.env` de ce PC a des `\` dans le chemin de la clé : `uv run --env-file` échoue ici (utiliser `dev_api.py` ou charger en Python).
+- Base locale : compte de Lila Bouzid bloqué depuis des essais anciens ; `python -m sga.iam reactiver` pour le rouvrir.
 
 ## 2026-12-20 : P9.3 faite (pages AUD)
 
@@ -17,7 +85,7 @@ Pages `/tableau-de-bord` et `/carte` (58 wilayas, carte schématique saisie à l
 
 `graph-seed` plantait (dossiers `semantic/` et `rag/` absents du conteneur : montés dans le compose) ; `backend/scripts/installer.py` crée les comptes et ingère le corpus ; `rag/corpus` forcé en LF ; `.env` généré avec des `/`. P9.0 et P9.1 commitées. La photo `frontend/public/facade-siege.jpg` n'est pas dans Git (autorisation à obtenir).
 
-## REPRISE : 2026-12-20, P9.0 et P9.1 faites sur `refonte/p9-frontend`, NON commitées (lire en premier)
+## Historique : 2026-12-20, P9.0 et P9.1 (commitées depuis)
 
 **État** : branche `refonte/p9-frontend` (partie de `main` 5ce9b46), rien de commité, rien poussé. Commit de P9.0 et
 P9.1 proposé à l'utilisateur, **pas encore accordé**. Non suivis à ne pas oublier : `docs/DESIGN.md`,

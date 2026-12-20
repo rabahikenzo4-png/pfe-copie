@@ -33,6 +33,7 @@ from sga.pep.copilote.copilote import Copilote
 from sga.pep.copilote.entree import MAX_QUESTION
 from sga.pep.copilote.wiring import get_copilote
 from sga.pep.entry import current_principal
+from sga.pep.mkt import mkt
 from sga.securite.garde_ask import GardeAsk, get_garde_ask, get_limite_requetes
 from sga.settings import SettingsError, get_settings, require_dsn
 
@@ -138,7 +139,7 @@ def creer_app(*, demo: bool = False) -> FastAPI:
     app = FastAPI(title="Copilot Business SGA", lifespan=lifespan)
     app.add_exception_handler(ErreurApi, gerer_erreur_api)  # type: ignore[arg-type]
     app.add_exception_handler(RequestValidationError, gerer_validation)  # type: ignore[arg-type]
-    for routeur in (copilot, auth, socle, aud, conformite):
+    for routeur in (copilot, auth, socle, aud, conformite, mkt):
         app.include_router(routeur)
     if demo:
         app.include_router(routes_demo)

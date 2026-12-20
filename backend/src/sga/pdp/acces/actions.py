@@ -36,6 +36,7 @@ ACTIONS: dict[str, RegleAction] = {
     "optimiseur.consulter": RegleAction(_AUD),
     "optimiseur.choisir": RegleAction(_AUD),
     "campagne.creer": RegleAction(_MKT),
+    "campagne.consulter": RegleAction(_MKT),
     "export.demander": RegleAction(_MKT),
     "export.valider": RegleAction(_MKT, autre_que_demandeur=True),
 }

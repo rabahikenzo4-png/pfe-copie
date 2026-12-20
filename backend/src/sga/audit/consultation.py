@@ -29,6 +29,8 @@ def verdict(evenement: str, charge: dict[str, Any]) -> str:
     """`ok`, `refus`, `erreur`, `echec` (connexion) ou `alerte` (recoupement détecté)."""
     if evenement == "copilote_refus":
         return charge.get("statut", "refus")
+    if evenement == "mkt_export_refus":
+        return "refus"
     if evenement == "copilote_inference":
         return "alerte" if charge.get("raison") == DIFFERENCE else "erreur"
     if evenement in ("auth_echec", "auth_verrouillage"):
