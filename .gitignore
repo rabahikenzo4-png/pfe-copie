@@ -10,6 +10,8 @@ dist/
 secrets/
 node_modules/
 .next/
+test-results/
+playwright-report/
 *.log
 .claude/settings.local.json
 

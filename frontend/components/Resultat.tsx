@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import { formater, libelleColonne, MOTIFS } from "@/lib/libelles";
 import type { MesAcces, Reponse } from "@/lib/types";
+import { AUCUN_RESULTAT, Fenetre } from "./Blocs";
 import { Icone } from "./Icones";
 
-function Graphique({ option }: { option: object }) {
+function Graphique({ option, description }: { option: object; description: string }) {
   const zone = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let graphe: { dispose(): void } | undefined, annule = false;
@@ -12,7 +13,8 @@ function Graphique({ option }: { option: object }) {
       if (annule || !zone.current) return;
       const g = echarts.init(zone.current);
       // le serveur fournit les données ; les couleurs sont celles de la charte
-      g.setOption({ color: ["#245766", "#E9041E", "#8A6A46", "#3D7A8C"], ...option });
+      const sansMouvement = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      g.setOption({ color: ["#245766", "#E9041E", "#8A6A46", "#3D7A8C"], ...option, ...(sansMouvement ? { animation: false } : {}) });
       // panneau étroit : une seule série n'a pas besoin de légende, et chaque groupe garde son nom
       const o = option as { series?: unknown[]; xAxis?: object };
       g.setOption({
@@ -24,35 +26,24 @@ function Graphique({ option }: { option: object }) {
     });
     return () => { annule = true; graphe?.dispose(); };
   }, [option]);
-  return <div ref={zone} style={{ height: 220 }} />;
+  return <div ref={zone} role="img" aria-label={description} style={{ height: 220 }} />;
 }
 
 function Pourquoi({ reponse, fermer }: { reponse: Reponse; fermer: () => void }) {
-  useEffect(() => {
-    const echap = (e: KeyboardEvent) => e.key === "Escape" && fermer();
-    window.addEventListener("keydown", echap);
-    return () => window.removeEventListener("keydown", echap);
-  }, [fermer]);
   return (
-    <div role="dialog" aria-modal="true" aria-label="Pourquoi ce refus ?" className="modal-backdrop" style={{ position: "fixed", inset: 0, zIndex: 200 }} onClick={(e) => e.target === e.currentTarget && fermer()}>
-      <div className="modal-card">
-        <div className="modal-head"><h3>Pourquoi ce refus ?</h3></div>
-        <div className="modal-body">
-          <div className="refusal-card">
-            <div className="refusal-head">{MOTIFS[reponse.motif ?? ""] ?? "Règle d'accès"}</div>
-            <p className="refusal-body">{reponse.explication}</p>
-          </div>
-          {reponse.reference && (
-            <div className="rule-extract">
-              <div className="rule-extract-meta"><span>{reponse.reference.titre}</span></div>
-              <span style={{ whiteSpace: "pre-line" }}>{reponse.reference.texte}</span>
-            </div>
-          )}
-          <p>Cette décision vient d’une règle fixe, jamais de l’assistant. Elle est inscrite au journal d’audit sous le numéro {reponse.audit_seq}.</p>
-        </div>
-        <div className="modal-foot"><button type="button" className="btn btn-secondary btn-sm" onClick={fermer} autoFocus>Fermer</button></div>
+    <Fenetre titre="Pourquoi ce refus ?" fermer={fermer} pied={<button type="button" className="btn btn-secondary btn-sm" onClick={fermer}>Fermer</button>}>
+      <div className="refusal-card">
+        <div className="refusal-head">{MOTIFS[reponse.motif ?? ""] ?? "Règle d'accès"}</div>
+        <p className="refusal-body">{reponse.explication}</p>
       </div>
-    </div>
+      {reponse.reference && (
+        <div className="rule-extract">
+          <div className="rule-extract-meta"><span>{reponse.reference.titre}</span></div>
+          <span style={{ whiteSpace: "pre-line" }}>{reponse.reference.texte}</span>
+        </div>
+      )}
+      <p>Cette décision vient d’une règle fixe, jamais de l’assistant. Elle est inscrite au journal d’audit sous le numéro {reponse.audit_seq}.</p>
+    </Fenetre>
   );
 }
 
@@ -81,7 +72,8 @@ export default function Resultat({ reponse: r, acces }: { reponse: Reponse; acce
         </div>
         <p className="msg-summary">{r.synthese ?? r.explication}</p>
         {r.equivalences?.map((e) => <p key={e.de} className="msg-footer-meta">{e.raison}</p>)}
-        {r.graphique && <Graphique option={r.graphique.option_echarts} />}
+        {r.statut === "ok" && r.lignes?.length === 0 && !r.extraits?.length && <p className="msg-footer-meta">{AUCUN_RESULTAT}</p>}
+        {r.graphique && !!r.lignes?.length && <Graphique option={r.graphique.option_echarts} description={r.synthese ?? "Graphique du résultat"} />}
         {!!r.lignes?.length && (
           <div className="table-wrap" style={{ maxHeight: 240, overflow: "auto" }}>
             <table className="data-table">

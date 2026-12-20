@@ -35,5 +35,6 @@ export function useRequete(requete: RequeteSemantique, actif = true) {
     erreur: q.error?.message ?? (r && r.statut !== "ok" ? r.explication : undefined),
     lignes: r?.statut === "ok" ? (r.lignes ?? []).map((l) => Object.fromEntries(l.map((v, i) => [r.colonnes![i], v])) as Ligne) : undefined,
     masques: r?.groupes_masques ?? 0,
+    vide: r?.statut === "ok" && !r.lignes?.length,
   };
 }

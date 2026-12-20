@@ -1,22 +1,71 @@
 # CHECKPOINT : refonte, P0 à P8 dans `main` (local), P9 en cours (P9.0 à P9.3 poussées, P9.4 et P9.5 commitées, non poussées)
 
-> À lire en premier dans une nouvelle session : le bloc « REPRISE : P9.6 » ci-dessous, puis `CLAUDE.md`, puis
+> À lire en premier dans une nouvelle session : le bloc « REPRISE : P10 » ci-dessous, puis `CLAUDE.md`, puis
 > `docs/PLAN_REFONTE_V2.md` et les ADR 0012 à 0021. Les blocs plus bas sont l'historique.
 
-## REPRISE : P9.6 (lire en premier), écrit le 2026-12-20
+## REPRISE : P10 (lire en premier), mis à jour le 2026-12-20
 
-- **P9.4 et P9.5 faites et commitées** sur `refonte/p9-frontend`, pas poussées.
-- P9.5 : pages `/segments`, `/retention`, `/campagnes`, `/audit/exports` ; API `/mkt/*` et `/aud/exports`
-  (`pep/mkt.py`, `pep/mkt_depot.py`, `semantique/export.py`) ; `infra/postgres/init/16_mkt.sql`, rôle `sga_mkt`,
-  `SGA_MKT_PASSWORD` et `SGA_MKT_DSN`. Contrat : `docs/contrats/api.md` partie 5.
-- **Base existante** : le compose exige `SGA_MKT_PASSWORD` ; ajouter les deux variables à `.env`, puis appliquer
-  `16_mkt.sql` et `ALTER ROLE sga_mkt LOGIN PASSWORD ...` (fait sur ce PC le 2026-12-20). Redémarrer l'API.
-- Vérifié en `mock` avec `u-mkt-02` (demande, téléchargement de 269 lignes), `u-mkt-03` (validation), `u-aud-01`.
-  La base locale garde la campagne « Essai de vérification ». `u-mkt-01` est bloqué (essais anciens).
-- **À valider avec l'encadrante** : critères d'export limités à wilaya, tranche d'âge et scores (ni segment ni
-  produits, l'exemple « sans épargne » est impossible) ; radical en clair ; refus sous 15 clients ; seul l'auteur
-  télécharge ; et les écarts DAT notés plus bas.
-- **Suite : P9.6** (qualité, Playwright), puis P10. Le bloc « REPRISE : P9.4 » reste valable pour Git et les pièges.
+**P9.6 faite, NON commitée** (accord à demander) sur `refonte/p9-frontend` (HEAD `416ee8b`, toujours non poussé).
+- Formats `jj/mm/aaaa`, état « aucun résultat », fenêtres en `<dialog>` natif (focus gardé puis rendu), graphiques du
+  Copilot décrits, `prefers-reduced-motion`, gris `--sga-subtle` assombri (contraste AA).
+- Playwright : `npm --prefix frontend run e2e` (8 tests verts, Edge, mode `mock`, PostgreSQL et Neo4j démarrés). Il
+  réutilise les serveurs déjà lancés. Le compte `o.djebbar` reçoit un mot de passe aléatoire, est révoqué puis réactivé.
+  Non branché à la CI.
+- `tsc` vert. `next build` non relancé (serveur `dev` en cours). Backend non modifié, tests backend non relancés.
+- Contraste mesuré sur les pages principales, sans les états au survol ni la page de connexion.
+
+**Reste** : en mode `mock`, plusieurs questions d'exemple du Copilot n'ont pas de fixture (« Que veut dire… », « Combien
+de clients par wilaya ? », celles de PRD et une de DAT) ; `npm audit` signale des vulnérabilités (non corrigées) ;
+puis P10. Ne pas supprimer `frontend/.next` pendant que `npm run dev` tourne.
+
+## REPRISE : P9.6 (historique), mis à jour le 2026-12-20 au soir
+
+Ce bloc suffit pour reprendre ; les suivants sont l'historique.
+
+**Git**
+- Branche `refonte/p9-frontend`, HEAD `416ee8b` (P9.4 et P9.5), **1 commit non poussé** : `origin` (dépôt **public**)
+  s'arrête à `0354210` (P9.3). `main` local = P0 à P8. Ce fichier est modifié et non commité depuis `416ee8b`.
+- Ne rien commiter ni pousser sans demande. `frontend/public/facade-siege.jpg` : **jamais dans Git** sans autorisation de la
+  banque (`git add -A -- . ':!frontend/public/facade-siege.jpg'`).
+- `origin/main` contient encore l'ancien projet : remplacement **pas décidé**.
+
+**Fait en P9**
+- Socle, DIR (`/tableau-de-bord`, `/carte`), AUD (`/audit/{journal,refus,comptes,revue,exports,front}`), PRD (`/produit`),
+  DAT (`/etudes`), MKT (`/segments`, `/retention`, `/campagnes`).
+- P9.5 côté serveur : `pep/mkt.py`, `pep/mkt_depot.py`, `semantique/export.py`, `16_mkt.sql`, rôle `sga_mkt`
+  (contrat : `docs/contrats/api.md`, partie 5).
+
+**Vérifié** : 1 338 tests verts, 0 échec, 213 ignorés sans base ; couverture 100 % sur les modules concernés ; intégration
+PostgreSQL verte (159, Neo4j non lancé) ; `ruff`, `lint-imports`, `tsc`, `next build` verts ; parcours navigateur en `mock`.
+Non vérifié : connexion par mot de passe, expiration du jeton, LLM `remote`, Playwright.
+
+**Lancer** (depuis `pfe-copie`)
+- `docker start sga-v2-postgres-1 sga-v2-neo4j-1`
+- `uv run --no-sync --directory backend python scripts/dev_api.py --mock` (**redémarrer** une API lancée avant P9.5)
+- `npm --prefix frontend run dev`, puis `http://localhost:3000`
+
+**Pièges**
+- Après un `next build`, **supprimer `frontend/.next`** avant `npm run dev` (OneDrive : `EINVAL readlink`, le serveur
+  s'arrête). Jamais de build pendant que `dev` tourne (page sans style).
+- Base antérieure à P9.5 : ajouter `SGA_MKT_PASSWORD` et `SGA_MKT_DSN` à `.env` (le compose les exige), appliquer
+  `16_mkt.sql`, puis `ALTER ROLE sga_mkt LOGIN PASSWORD ...` (fait sur ce PC).
+- Comptes : `u-mkt-01` est bloqué (essais anciens) ; utiliser `u-mkt-02` et `u-mkt-03`. La base locale garde la campagne
+  « Essai de vérification ».
+- Suite de tests longue (7 min) : la lancer en 3 parts parallèles avec un `COVERAGE_FILE` par part, puis `coverage combine`.
+- Voir aussi les pièges du bloc « REPRISE : P9.4 » (limite 50 lignes, anti-inférence, CRLF/LF, `.env` à barres inverses).
+
+**Reste à faire**
+1. P9.6 : Playwright (connexion, une question par famille, un refus, une révocation), format algérien, badges de
+   sensibilité, accessibilité, états vides. Plan d'abord.
+2. P10 : benchmark sur la station (Tailscale), lenteur de l'anti-recoupement et du journal, rapport.
+3. Petits restes : `/aud/optimiseur/choix`, ADR 0020 (ni Tailwind ni shadcn/ui), `npm audit`.
+
+**Décisions en attente**
+- Encadrante : critères d'export (wilaya, tranche d'âge, scores ; « sans épargne » impossible), radical en clair, seuil de
+  15 et fichier réservé à l'auteur ; DAT agrégé seulement et sans la wilaya ; seuil du RAG ; corpus de l'optimiseur ;
+  12 mois de flux exposés contre 3 au dictionnaire.
+- Banque : photo du siège et logo.
+- Utilisateur : pousser `refonte/p9-frontend` ; remplacer `origin/main`.
 
 ## REPRISE : P9.5 (historique)
 

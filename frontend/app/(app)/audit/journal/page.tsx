@@ -56,6 +56,7 @@ function Contenu() {
           <label>Au<input className="input" type="date" name="au" /></label>
           <button type="submit" className="btn btn-primary btn-sm">Filtrer</button>
         </form>
+        {j?.entrees.length === 0 && <p>Aucune entrée pour ces filtres.</p>}
         <div className="table-wrap">
           <table className="data-table">
             <thead><tr><th>N°</th><th>Date</th><th>Utilisateur</th><th>Type</th><th>Verdict</th></tr></thead>

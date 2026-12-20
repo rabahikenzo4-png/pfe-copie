@@ -92,7 +92,7 @@ function Potentiel({ produit }: { produit: string }) {
   const segments = useRequete({ outil: "donnees", indicateurs: [{ nom: "nb_clients" }], dimensions: ["segment"], filtres });
   return (
     <Bloc titre="Potentiel" sousTitre={`Non-détenteurs avec un score d’appétence d’au moins ${formater("score", SEUIL)}`}
-      etat={{ enCours: total.enCours || segments.enCours, erreur: total.erreur ?? segments.erreur, masques: segments.masques }}>
+      etat={{ enCours: total.enCours || segments.enCours, erreur: total.erreur ?? segments.erreur, masques: segments.masques, vide: total.vide }}>
       <p className="kpi-value num">{total.lignes?.[0] ? formater("nb_clients", total.lignes[0].nb_clients) : "—"} clients</p>
       <div className="table-wrap">
         <table className="data-table">

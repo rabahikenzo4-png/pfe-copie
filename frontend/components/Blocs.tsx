@@ -1,14 +1,16 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
-interface Etat { enCours: boolean; erreur?: string; masques?: number }
+interface Etat { enCours: boolean; erreur?: string; masques?: number; vide?: boolean }
+
+export const AUCUN_RESULTAT = "Aucun résultat à afficher pour cette demande.";
 
 export function Bloc({ titre, sousTitre, etat, children }: { titre: string; sousTitre?: string; etat: Etat; children: React.ReactNode }) {
   return (
     <section className="card">
       <div className="card-header"><div><h3>{titre}</h3>{sousTitre && <p>{sousTitre}</p>}</div></div>
       <div className="card-body">
-        {etat.erreur ? <p role="alert">{etat.erreur}</p> : etat.enCours ? <p aria-busy="true">Chargement…</p> : children}
+        {etat.erreur ? <p role="alert">{etat.erreur}</p> : etat.enCours ? <p aria-busy="true">Chargement…</p> : etat.vide ? <p>{AUCUN_RESULTAT}</p> : children}
         {!!etat.masques && <p className="msg-footer-meta">{etat.masques} groupe(s) trop petit(s) masqué(s)</p>}
       </div>
     </section>
@@ -42,19 +44,22 @@ export function Reserve({ attendue, famille, children }: { attendue: keyof typeo
   return <>{children}</>;
 }
 
+/** <dialog> natif : le focus reste dans la fenêtre, Échap la ferme, puis le focus revient au bouton d'origine. */
 export function Fenetre({ titre, fermer, pied, children }: { titre: string; fermer: () => void; pied: React.ReactNode; children: React.ReactNode }) {
-  useEffect(() => {
-    const echap = (e: KeyboardEvent) => e.key === "Escape" && fermer();
-    window.addEventListener("keydown", echap);
-    return () => window.removeEventListener("keydown", echap);
-  }, [fermer]);
+  const fenetre = useRef<HTMLDialogElement>(null);
+  // "layout" : fermer avant que React retire la fenêtre, sinon le focus est perdu
+  useLayoutEffect(() => {
+    const d = fenetre.current!;
+    d.showModal();
+    return () => d.close();
+  }, []);
   return (
-    <div role="dialog" aria-modal="true" aria-label={titre} className="modal-backdrop" style={{ position: "fixed", inset: 0, zIndex: 200 }} onClick={(e) => e.target === e.currentTarget && fermer()}>
+    <dialog ref={fenetre} aria-label={titre} className="modal-backdrop" onCancel={(e) => { e.preventDefault(); fermer(); }} onClick={(e) => e.target === e.currentTarget && fermer()}>
       <div className="modal-card">
         <div className="modal-head"><h3>{titre}</h3></div>
         <div className="modal-body">{children}</div>
         <div className="modal-foot">{pied}</div>
       </div>
-    </div>
+    </dialog>
   );
 }

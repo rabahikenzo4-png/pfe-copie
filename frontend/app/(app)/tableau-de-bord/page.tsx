@@ -59,7 +59,7 @@ function DetentionProduits({ produits }: { produits: string[] }) {
     };
   }, [signature]);
   return (
-    <Bloc titre="Détention par produit" sousTitre="Part des clients qui détiennent chaque produit" etat={{ enCours: a.enCours || b.enCours || c.enCours, erreur: a.erreur ?? b.erreur ?? c.erreur }}>
+    <Bloc titre="Détention par produit" sousTitre="Part des clients qui détiennent chaque produit" etat={{ enCours: a.enCours || b.enCours || c.enCours, erreur: a.erreur ?? b.erreur ?? c.erreur, vide: a.vide }}>
       <Graphe option={option} hauteur={320} description="Taux de détention de chaque produit" />
     </Bloc>
   );

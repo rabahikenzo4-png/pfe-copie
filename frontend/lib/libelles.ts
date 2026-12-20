@@ -51,6 +51,8 @@ const nombre = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 export function formater(cle: string, v: string | number | boolean | null): string {
   if (v === null) return "—";
   if (typeof v === "boolean") return v ? "Oui" : "Non";
+  // dates et mois ISO rendus par l’API : jj/mm/aaaa et mm/aaaa
+  if (typeof v === "string" && /^\d{4}-\d{2}(-\d{2})?$/.test(v)) return v.split("-").reverse().join("/");
   if (typeof v !== "number") return v;
   if (cle.startsWith("taux_") || cle.startsWith("part_"))
     return `${(v * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %`;
