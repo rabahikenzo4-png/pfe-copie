@@ -404,16 +404,11 @@ Pour chaque chiffre du rapport, **recopier la commande de `MESURES.md`** dans un
 
 ## 10. Remettre le dépôt en ordre (👤, avec moi pour les commandes sensibles)
 
-État au 2026-12-21 : les branches `refonte/p9-frontend` et `refonte/p10-mesures` sont sur GitHub. **`main` sur
-GitHub contient encore l'ancien projet** (historique sans lien avec le vôtre) ; `main` en local ne contient que P0
-à P8.
+État au 2026-12-21 : **`main` sur GitHub contient le projet actuel** (fait le 2026-12-21). L'ancien projet est
+conservé sur la branche `ancienne-version`. Les branches `refonte/p9-frontend` et `refonte/p10-mesures` sont aussi
+sur GitHub.
 
-- [ ] **Décider** : remplacer le `main` de GitHub par le projet actuel ? Ce geste écrase l'ancien historique visible.
-      La précaution : garder l'ancien sur une branche `ancienne-version`. Dites-moi « oui, remplace main » et je
-      le fais en trois commandes (🤖) :
-      1. conserver l'ancien : créer la branche `ancienne-version` à partir de `origin/main` et la pousser ;
-      2. fusionner `refonte/p10-mesures` dans `main` local (avance rapide) ;
-      3. pousser `main` avec `--force-with-lease`.
+- [x] Remplacer `main` par le projet actuel, en gardant l'ancien sur `ancienne-version`.
 - [ ] Vérifier sur GitHub que le dépôt **ne contient** : aucun fichier `.env`, aucune clé (`secrets/`), aucune photo,
       aucune adresse Tailscale. (Je peux le contrôler : « vérifie qu'aucun secret n'est dans Git ».)
 - [ ] Vérifier que le **README** est lisible depuis la page GitHub et que l'installation fonctionne sur un PC

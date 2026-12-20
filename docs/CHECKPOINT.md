@@ -7,7 +7,8 @@
 
 - Git : P9.6 commitée (`fa16ede`) sur `refonte/p9-frontend`. P10 (mesures, réorganisation de `docs/`, guide Tailscale,
   `docs/TODO.md`) commitée sur `refonte/p10-mesures`. **Les deux branches sont poussées** sur `origin` (dépôt public).
-  `main` local = P0 à P8 ; `origin/main` = **ancien projet** : remplacement pas décidé (voir `TODO.md`, étape 10).
+  **2026-12-21 : `main` fusionné (avance rapide) et poussé : `origin/main` = P0 à P10 partielle.** L'ancien projet est
+  conservé sur la branche GitHub `ancienne-version` (ancien `main`, `8338631`).
 - **À faire ensuite : lire `docs/TODO.md`** (étapes détaillées pour l'utilisateur et le binôme).
 - Fait : [`MESURES.md`](MESURES.md), `backend/scripts/mesurer.py`, [`GUIDE_TAILSCALE.md`](GUIDE_TAILSCALE.md)
   (**jamais essayé avec la station**), [`README.md`](README.md) de `docs/`, documents dépassés dans `docs/archive/`,
