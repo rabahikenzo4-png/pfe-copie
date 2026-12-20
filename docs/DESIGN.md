@@ -143,7 +143,7 @@ Un **refus** (la règle a fonctionné) ne doit pas ressembler à une **panne**.
 - Le visuel de gauche doit être **réaliste et fidèle au bâtiment**.
 
 ### 10.2 Déjà essayé et rejeté
-Deux maquettes ont été refusées (`maquettes/p9_maquette.html` garde la seconde, à ne pas reprendre) :
+Deux maquettes ont été refusées (`archive/maquettes/p9_maquette.html` garde la seconde, à ne pas reprendre) :
 - un motif de lames plates sur fond bleu : trop abstrait et scolaire ;
 - un dessin vectoriel du bâtiment avec des écrans très dépouillés : jugé **moins bon encore**.
 

@@ -1,9 +1,25 @@
 # CHECKPOINT : refonte, P0 à P8 dans `main` (local), P9 en cours (P9.0 à P9.3 poussées, P9.4 et P9.5 commitées, non poussées)
 
-> À lire en premier dans une nouvelle session : le bloc « REPRISE : P10 » ci-dessous, puis `CLAUDE.md`, puis
+> À lire en premier dans une nouvelle session : le bloc « REPRISE : après P10 partielle » ci-dessous, puis `CLAUDE.md`, puis
 > `docs/PLAN_REFONTE_V2.md` et les ADR 0012 à 0021. Les blocs plus bas sont l'historique.
 
-## REPRISE : P10 (lire en premier), mis à jour le 2026-12-20
+## REPRISE : après P10 partielle (lire en premier), mis à jour le 2026-12-20
+
+- Git : P9.6 commitée (`fa16ede`) sur `refonte/p9-frontend`. P10 (mesures, réorganisation de `docs/`, guide Tailscale,
+  `docs/TODO.md`) commitée sur `refonte/p10-mesures`. **Les deux branches sont poussées** sur `origin` (dépôt public).
+  `main` local = P0 à P8 ; `origin/main` = **ancien projet** : remplacement pas décidé (voir `TODO.md`, étape 10).
+- **À faire ensuite : lire `docs/TODO.md`** (étapes détaillées pour l'utilisateur et le binôme).
+- Fait : [`MESURES.md`](MESURES.md), `backend/scripts/mesurer.py`, [`GUIDE_TAILSCALE.md`](GUIDE_TAILSCALE.md)
+  (**jamais essayé avec la station**), [`README.md`](README.md) de `docs/`, documents dépassés dans `docs/archive/`,
+  cahier des charges déplacé dans `docs/`.
+- Constat : le modèle local `qwen2.5-coder:1.5b` ne répond à aucune des 32 questions chiffrées (il omet `indicateurs`).
+  Piste, à décider : le rendre obligatoire dans le schéma de sortie (contrat).
+- Vérifié : suite backend hors `tests/eval` verte avec bases, couverture 100 %, `ruff`, `lint-imports` ; benchmark
+  `mock` 50/50 et 0 fuite. `tsc` et Playwright non relancés (frontend non modifié depuis `fa16ede`).
+- Reste : benchmark sur la station (3 passes), vidéo de démonstration, rapport ; fixtures des questions d'exemple du
+  Copilot ; `npm audit`.
+
+## REPRISE : P10 (historique), mis à jour le 2026-12-20
 
 **P9.6 faite, NON commitée** (accord à demander) sur `refonte/p9-frontend` (HEAD `416ee8b`, toujours non poussé).
 - Formats `jj/mm/aaaa`, état « aucun résultat », fenêtres en `<dialog>` natif (focus gardé puis rendu), graphiques du

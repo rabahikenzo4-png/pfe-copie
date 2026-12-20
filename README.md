@@ -13,9 +13,8 @@ Données **100 % synthétiques** (graine 42) : aucune donnée client réelle.
 | P0 à P3 | Socle, données, matrice d'accès prouvée par Z3, authentification JWT | fait |
 | P4 à P6 | Anti-inférence, client LLM, couche sémantique Neo4j | fait |
 | P7 et P8 | Optimiseur NSGA-II de la matrice, RAG sécurisé | fait |
-| P9 | Frontend : connexion, accueil, Mes accès, Mes questions, Copilot ; tableau de bord et carte de la Direction, pages d'audit | **en cours** (P9.0 à P9.3 faites) |
-| P9 (suite) | Pages par famille (produits, études, marketing), tests de bout en bout | à faire |
-| P10 | Mesures finales (dont le modèle sur la station) et rapport | à faire |
+| P9 | Frontend par famille et tests de bout en bout | fait |
+| P10 | [Mesures](docs/MESURES.md) sur le portable ; modèle sur la station et rapport | **en cours** |
 
 ## Installer sur un nouveau PC (Windows 10 ou 11)
 
@@ -150,7 +149,7 @@ Ouvrez **<http://localhost:3000>** (et non `127.0.0.1`, sinon la connexion écho
 |---|---|---|
 | `mock` | `... scripts/dev_api.py --mock` | Réponses enregistrées, instantanées, **seulement** pour les questions de `backend/tests/fixtures/llm/` |
 | `local` | `... scripts/dev_api.py` | Ollama du PC ; le petit modèle est lent et refuse parfois des questions simples |
-| `remote` | `LLM_MODE=remote` et `OLLAMA_BASE_URL=http://<station>:11434` dans `.env` | Modèle d'une station avec GPU, jointe par Tailscale (ADR 0021) |
+| `remote` | `LLM_MODE=remote` et `OLLAMA_BASE_URL=http://<station>:11434` dans `.env` | Modèle d'une station avec GPU, jointe par Tailscale ([guide](docs/GUIDE_TAILSCALE.md)) |
 
 N'exposez jamais Ollama avec `OLLAMA_HOST=0.0.0.0`.
 
@@ -209,7 +208,9 @@ uv run --env-file ..\.env python -m sga.audit verify
 
 ## Documentation
 
-- Spécification : [`cahier_des_charges_et_architecture_technique_pfe_sga.md`](cahier_des_charges_et_architecture_technique_pfe_sga.md)
+- Par où commencer : [`docs/README.md`](docs/README.md)
+- Station du binôme par Tailscale : [`docs/GUIDE_TAILSCALE.md`](docs/GUIDE_TAILSCALE.md) ; chiffres : [`docs/MESURES.md`](docs/MESURES.md)
+- Spécification : [`docs/cahier_des_charges_et_architecture_technique_pfe_sga.md`](docs/cahier_des_charges_et_architecture_technique_pfe_sga.md)
 - Décisions de la refonte : [`docs/RAPPORT_EXPERT_REFONTE_2.md`](docs/RAPPORT_EXPERT_REFONTE_2.md) et [`docs/adr/`](docs/adr/)
 - Plan par phases : [`docs/PLAN_REFONTE_V2.md`](docs/PLAN_REFONTE_V2.md) ; état détaillé : [`docs/CHECKPOINT.md`](docs/CHECKPOINT.md)
 - Contrats (formats, jeton, API) : [`docs/contrats/`](docs/contrats/)

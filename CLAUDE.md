@@ -1,6 +1,6 @@
 # CLAUDE.md — Copilot Business Sécurisé (PFE Société Générale Algérie)
 
-Référence : `cahier_des_charges_et_architecture_technique_pfe_sga.md`, **tel que modifié par la refonte v2**
+Référence : `docs/cahier_des_charges_et_architecture_technique_pfe_sga.md`, **tel que modifié par la refonte v2**
 (`docs/RAPPORT_EXPERT_REFONTE_2.md` ; l'objectif 3, NLP → IGA, est abandonné : ADR 0019).
 
 ## Règles non négociables
@@ -22,7 +22,7 @@ Il donne l'état réel (P0 à P8 faites et fusionnées dans `main`, **prochaine 
 
 ## Méthode de travail
 - **Refonte v2 en cours (2026-12-18)** : suivre `docs/PLAN_REFONTE_V2.md` (phases P0 à P10, dépendances partie 4)
-  et `docs/RAPPORT_EXPERT_REFONTE_2.md` (décisions). La v1 (`docs/RAPPORT_EXPERT_REFONTE.md`) est remplacée.
+  et `docs/RAPPORT_EXPERT_REFONTE_2.md` (décisions). La v1 (`docs/archive/RAPPORT_EXPERT_REFONTE.md`) est remplacée.
 - **Contrats figés** (`docs/contrats/README.md`) : ne pas changer un format de `policy/`, `semantic/`, du jeton ou de
   l'API sans mettre à jour schéma, exemple et `tests/test_contrats.py` dans le même commit.
 - Une branche par phase (`refonte/pN-...`). Ne pas commencer une phase avant que ses dépendances soient terminées.

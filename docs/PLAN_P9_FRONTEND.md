@@ -2,7 +2,7 @@
 
 Proposition du 2026-12-19. **À valider avant de coder.**
 Complète le bloc « REPRISE : P9 » de `CHECKPOINT.md` : routes, découpage et décisions validées ne changent pas.
-Maquette : `maquettes/p9_maquette.html`.
+Maquette : `archive/maquettes/p9_maquette.html`.
 
 ## 1. Références
 
