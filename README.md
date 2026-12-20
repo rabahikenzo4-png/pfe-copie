@@ -13,8 +13,8 @@ Données **100 % synthétiques** (graine 42) : aucune donnée client réelle.
 | P0 à P3 | Socle, données, matrice d'accès prouvée par Z3, authentification JWT | fait |
 | P4 à P6 | Anti-inférence, client LLM, couche sémantique Neo4j | fait |
 | P7 et P8 | Optimiseur NSGA-II de la matrice, RAG sécurisé | fait |
-| P9 | Frontend : connexion, accueil, Mes accès, Mes questions, Copilot | **en cours** (P9.0 et P9.1 faites) |
-| P9 (suite) | Pages par famille (tableau de bord, audit, produits, études, marketing), tests de bout en bout | à faire |
+| P9 | Frontend : connexion, accueil, Mes accès, Mes questions, Copilot ; tableau de bord et carte de la Direction | **en cours** (P9.0 à P9.2 faites) |
+| P9 (suite) | Pages par famille (audit, produits, études, marketing), tests de bout en bout | à faire |
 | P10 | Mesures finales (dont le modèle sur la station) et rapport | à faire |
 
 ## Installer sur un nouveau PC (Windows 10 ou 11)

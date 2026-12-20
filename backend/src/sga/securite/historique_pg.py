@@ -81,7 +81,7 @@ class SourceGroupesPg:
     sous le rôle `sga_inference`, en lecture seule, avec `statement_timeout`. Remplace
     l'ancien `PgGroupSource` (une connexion par appel) sur le nouveau schéma."""
 
-    def __init__(self, dsn: str, *, role: str | None = None, timeout_ms: int = 5000) -> None:
+    def __init__(self, dsn: str, *, role: str | None = None, timeout_ms: int = 15_000) -> None:
         self.dsn, self.role, self.timeout_ms = dsn, role, timeout_ms
 
     def groups(self, groups_sql: str, params: Mapping[str, Any] | None = None) -> list[Group]:

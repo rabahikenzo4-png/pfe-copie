@@ -14,6 +14,12 @@ const PAGES = [
   { href: "/mes-questions", libelle: "Mes questions", icone: "horloge" },
 ] as const;
 
+// pages propres à une famille, affichées dans le menu après l'accueil
+const PAGES_DIR = [
+  { href: "/tableau-de-bord", libelle: "Tableau de bord", icone: "graphique" },
+  { href: "/carte", libelle: "Carte par wilaya", icone: "carte" },
+] as const;
+
 const MOTEUR = { local: "Local", remote: "Distant", mock: "Simulateur" } as const;
 
 export default function Gabarit({ children }: { children: React.ReactNode }) {
@@ -23,7 +29,6 @@ export default function Gabarit({ children }: { children: React.ReactNode }) {
   const moi = useQuery({ queryKey: ["moi"], queryFn: () => api<Moi>("/api/moi") });
   const acces = useQuery({ queryKey: ["acces"], queryFn: () => api<MesAcces>("/api/mes-acces") });
   const llm = useQuery({ queryKey: ["llm"], refetchInterval: 60_000, queryFn: () => api<{ mode: keyof typeof MOTEUR; disponible: boolean }>("/api/etat-llm") });
-  const page = PAGES.find((p) => p.href === chemin)?.libelle ?? "";
 
   async function deconnecter() {
     await api("/auth/deconnexion", {}).catch(() => undefined);
@@ -34,6 +39,8 @@ export default function Gabarit({ children }: { children: React.ReactNode }) {
     return <div className="page-content" role="alert"><p>Le service est indisponible. Rechargez la page dans un instant.</p></div>;
   if (!moi.data || !acces.data) return <div className="page-content">Chargement…</div>;
   const m = moi.data, a = acces.data;
+  const pages = a.famille === "DIR" ? [PAGES[0], ...PAGES_DIR, ...PAGES.slice(1)] : [...PAGES];
+  const page = pages.find((p) => p.href === chemin)?.libelle ?? "";
 
   return (
     <div className={`app-shell${copilot ? "" : " copilot-closed"}`} style={{ ["--demo-bar-h" as string]: "0px" }}>
@@ -49,7 +56,7 @@ export default function Gabarit({ children }: { children: React.ReactNode }) {
         </div>
         <nav className="nav-scroll">
           <div className="nav-section-title">{a.famille_libelle}</div>
-          {PAGES.map((p) => (
+          {pages.map((p) => (
             <Link key={p.href} href={p.href} className={`nav-item${chemin === p.href ? " active" : ""}`} aria-current={chemin === p.href ? "page" : undefined}>
               <Icone nom={p.icone} /><span>{p.libelle}</span>
             </Link>

@@ -21,4 +21,4 @@ export async function middleware(req: NextRequest) {
   return NextResponse.redirect(cible);
 }
 
-export const config = { matcher: ["/", "/mes-acces", "/mes-questions"] };
+export const config = { matcher: ["/", "/mes-acces", "/mes-questions", "/tableau-de-bord", "/carte"] };

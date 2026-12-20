@@ -2013,3 +2013,18 @@ table.data-table td.num {
 
 /* Application Next : le menu utilise des liens */
 a.nav-item { text-decoration: none; }
+
+/* P9.2 : tableau de bord, carte et export PDF */
+.page-outils { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--sga-muted); }
+.wilaya-node:focus-visible { outline: 2px solid var(--sga-ink); outline-offset: 2px; }
+.ligne-choisie td { background: #F1F4F6; font-weight: 600; }
+.lien-ligne { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; }
+
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+  .app-shell, .app-shell.copilot-closed { display: block; background: #fff; }
+  .app-shell .nav-rail, .app-shell .topbar-actions, .app-shell .copilot-panel, .no-print { display: none !important; }
+  .page-content { max-width: none; padding: 8px 0; }
+  .card, .kpi-card { break-inside: avoid; box-shadow: none; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

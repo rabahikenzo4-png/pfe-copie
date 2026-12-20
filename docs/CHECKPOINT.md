@@ -5,6 +5,10 @@
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
 
+## 2026-12-20 : P9.2 faite (tableau de bord et carte DIR)
+
+Pages `/tableau-de-bord` et `/carte` (58 wilayas, carte schématique saisie à la main), export PDF par impression (non audité), requêtes en série avec cache de 10 min (`lib/requetes.ts`). Délai de calcul des groupes anti-inférence porté de 5 à 15 s (les flux mensuels prenaient 4,3 s et plus). Vérifié en `mock` avec un profil DIR et un refus de page pour PRD. À traiter : l'historique anti-recoupement grossit à chaque chargement du tableau de bord (à mesurer en P10) ; le Copilot expose 12 mois de flux, et non 3. Suite : P9.3 (AUD).
+
 ## 2026-12-20 : installation vérifiée sur une copie neuve (README réécrit)
 
 `graph-seed` plantait (dossiers `semantic/` et `rag/` absents du conteneur : montés dans le compose) ; `backend/scripts/installer.py` crée les comptes et ingère le corpus ; `rag/corpus` forcé en LF ; `.env` généré avec des `/`. P9.0 et P9.1 commitées. La photo `frontend/public/facade-siege.jpg` n'est pas dans Git (autorisation à obtenir).
