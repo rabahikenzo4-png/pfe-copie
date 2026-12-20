@@ -27,6 +27,7 @@ from sga.auth.routes import demo as routes_demo
 from sga.llm.client import LlmClient
 from sga.llm.wiring import get_llm
 from sga.pdp.acces.modele import Principal
+from sga.pep.conformite import conformite
 from sga.pep.copilote import mes_acces as acces
 from sga.pep.copilote.copilote import Copilote
 from sga.pep.copilote.entree import MAX_QUESTION
@@ -137,7 +138,7 @@ def creer_app(*, demo: bool = False) -> FastAPI:
     app = FastAPI(title="Copilot Business SGA", lifespan=lifespan)
     app.add_exception_handler(ErreurApi, gerer_erreur_api)  # type: ignore[arg-type]
     app.add_exception_handler(RequestValidationError, gerer_validation)  # type: ignore[arg-type]
-    for routeur in (copilot, auth, socle, aud):
+    for routeur in (copilot, auth, socle, aud, conformite):
         app.include_router(routeur)
     if demo:
         app.include_router(routes_demo)

@@ -117,4 +117,12 @@ Profil sans donnée ouverte (AUD) : le LLM n'est pas appelé, la question va dir
 | `GET /aud/optimiseur/front` | Front de Pareto de la dernière exécution |
 | `POST /aud/optimiseur/choix` | Choix d'une matrice : produit une proposition de `matrice.yaml` (fusion par une autre personne, SoD S3) |
 
+**Réalisé en P9.3** (`sga.pep.conformite`) ; chaque consultation est inscrite au journal (`audit_consultation`) **avant** la lecture, `503` sinon. `/aud/exports` (P9.5) et `/aud/optimiseur/choix` ne sont pas réalisés.
+
+- `GET /aud/journal?sub&type&verdict&du&au&page` : `{"total", "page", "taille": 50, "types": [...], "entrees": [{"seq", "date", "sub", "famille", "type", "verdict", "detail"}]}`, plus récentes d'abord ; `verdict` : `ok`, `refus`, `erreur`, `echec`, `alerte` ; `du`, `au` : `AAAA-MM-JJ` (UTC, inclus).
+- `GET /aud/journal/verification` : `{"ok", "entrees", "tete", "erreur", "seq_rompue"}`.
+- `GET /aud/refus` : `{"motifs": [{"motif", "statut", "total"}]}`.
+- `GET /aud/alertes-inference` : `{"alertes": [{"seq", "date", "sub", "famille", "ecart", "requete_seq", "question", "avec_seq", "avec_question"}]}`.
+- `GET /aud/optimiseur/front` : contenu de `reports/phase7_front.json` (`front.schema.json`), `404 front_absent` sinon.
+
 Toutes ces routes exigent `famille = AUD` ; aucune ne renvoie de donnée client.

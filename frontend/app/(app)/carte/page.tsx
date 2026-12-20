@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Bloc, ReserveDirection } from "@/components/Blocs";
+import { Bloc, Reserve } from "@/components/Blocs";
 import { api } from "@/lib/api";
 import { formater } from "@/lib/libelles";
 import { Ligne, useRequete } from "@/lib/requetes";
@@ -18,7 +18,7 @@ const point = ([lon, lat]: [number, number]) => [(lon + 9) * 26 + 6, (37.4 - lat
 
 export default function Carte() {
   const { data: a } = useQuery({ queryKey: ["acces"], queryFn: () => api<MesAcces>("/api/mes-acces") });
-  return <ReserveDirection famille={a?.famille}>{a && <Contenu />}</ReserveDirection>;
+  return <Reserve attendue="DIR" famille={a?.famille}>{a && <Contenu />}</Reserve>;
 }
 
 function Contenu() {

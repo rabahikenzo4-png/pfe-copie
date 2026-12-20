@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { Bloc, Graphe, ReserveDirection } from "@/components/Blocs";
+import { Bloc, Graphe, Reserve } from "@/components/Blocs";
 import { api } from "@/lib/api";
 import { formater } from "@/lib/libelles";
 import { Ligne, useRequete } from "@/lib/requetes";
@@ -89,7 +89,7 @@ function Flux() {
 
 export default function TableauDeBord() {
   const { data: a } = useQuery({ queryKey: ["acces"], queryFn: () => api<MesAcces>("/api/mes-acces") });
-  return <ReserveDirection famille={a?.famille}>{a && <Contenu acces={a} />}</ReserveDirection>;
+  return <Reserve attendue="DIR" famille={a?.famille}>{a && <Contenu acces={a} />}</Reserve>;
 }
 
 function Contenu({ acces }: { acces: MesAcces }) {

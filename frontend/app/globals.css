@@ -2028,3 +2028,10 @@ a.nav-item { text-decoration: none; }
   .card, .kpi-card { break-inside: avoid; box-shadow: none; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* P9.3 : pages d'audit */
+.filtres { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 12px; }
+.filtres label, .champ { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; font-weight: 600; color: var(--sga-muted); }
+.filtres .input { width: auto; min-width: 130px; }
+.detail-audit { max-height: 240px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 11px; margin: 0; }
+.barre-motif { display: grid; grid-template-columns: 220px 1fr 48px; gap: 10px; align-items: center; margin-bottom: 8px; font-size: 12px; }

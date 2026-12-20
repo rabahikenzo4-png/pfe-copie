@@ -33,9 +33,28 @@ export function Graphe({ option, hauteur = 260, description }: { option: object;
   return <div ref={zone} role="img" aria-label={description} style={{ height: hauteur }} />;
 }
 
-/** Les pages Direction ne s'affichent que pour DIR ; les droits sur les données restent à l'API. */
-export function ReserveDirection({ famille, children }: { famille?: string; children: React.ReactNode }) {
+const NOMS = { DIR: "Direction et Pilotage", AUD: "Conformité et Audit" } as const;
+
+/** Les pages d'une famille ne s'affichent que pour elle ; les droits sur les données restent à l'API. */
+export function Reserve({ attendue, famille, children }: { attendue: keyof typeof NOMS; famille?: string; children: React.ReactNode }) {
   if (!famille) return <p>Chargement…</p>;
-  if (famille !== "DIR") return <p role="alert">Cette page est réservée à la famille Direction et Pilotage.</p>;
+  if (famille !== attendue) return <p role="alert">Cette page est réservée à la famille {NOMS[attendue]}.</p>;
   return <>{children}</>;
+}
+
+export function Fenetre({ titre, fermer, pied, children }: { titre: string; fermer: () => void; pied: React.ReactNode; children: React.ReactNode }) {
+  useEffect(() => {
+    const echap = (e: KeyboardEvent) => e.key === "Escape" && fermer();
+    window.addEventListener("keydown", echap);
+    return () => window.removeEventListener("keydown", echap);
+  }, [fermer]);
+  return (
+    <div role="dialog" aria-modal="true" aria-label={titre} className="modal-backdrop" style={{ position: "fixed", inset: 0, zIndex: 200 }} onClick={(e) => e.target === e.currentTarget && fermer()}>
+      <div className="modal-card">
+        <div className="modal-head"><h3>{titre}</h3></div>
+        <div className="modal-body">{children}</div>
+        <div className="modal-foot">{pied}</div>
+      </div>
+    </div>
+  );
 }

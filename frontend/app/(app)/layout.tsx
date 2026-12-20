@@ -19,6 +19,13 @@ const PAGES_DIR = [
   { href: "/tableau-de-bord", libelle: "Tableau de bord", icone: "graphique" },
   { href: "/carte", libelle: "Carte par wilaya", icone: "carte" },
 ] as const;
+const PAGES_AUD = [
+  { href: "/audit/journal", libelle: "Journal", icone: "horloge" },
+  { href: "/audit/refus", libelle: "Refus et alertes", icone: "bouclier" },
+  { href: "/audit/comptes", libelle: "Comptes", icone: "cadenas" },
+  { href: "/audit/revue", libelle: "Revue des accès", icone: "accueil" },
+  { href: "/audit/front", libelle: "Front de Pareto", icone: "graphique" },
+] as const;
 
 const MOTEUR = { local: "Local", remote: "Distant", mock: "Simulateur" } as const;
 
@@ -39,7 +46,8 @@ export default function Gabarit({ children }: { children: React.ReactNode }) {
     return <div className="page-content" role="alert"><p>Le service est indisponible. Rechargez la page dans un instant.</p></div>;
   if (!moi.data || !acces.data) return <div className="page-content">Chargement…</div>;
   const m = moi.data, a = acces.data;
-  const pages = a.famille === "DIR" ? [PAGES[0], ...PAGES_DIR, ...PAGES.slice(1)] : [...PAGES];
+  const propres = a.famille === "DIR" ? PAGES_DIR : a.famille === "AUD" ? PAGES_AUD : [];
+  const pages = [PAGES[0], ...propres, ...PAGES.slice(1)];
   const page = pages.find((p) => p.href === chemin)?.libelle ?? "";
 
   return (

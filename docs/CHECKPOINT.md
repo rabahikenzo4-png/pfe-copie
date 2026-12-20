@@ -5,6 +5,10 @@
 > Ce fichier dit **où en est le projet, comment le faire tourner, ce qu'il faut savoir avant de coder**,
 > et par où reprendre. Il ne remplace pas le plan : il le complète avec l'état réel.
 
+## 2026-12-20 : P9.3 faite (pages AUD)
+
+Routes `sga.pep.conformite` (journal, vérification, refus, alertes, front), logique pure `sga.audit.consultation`, pages `frontend/app/(app)/audit/*`. Chaque consultation est auditée avant la lecture. Non faits : `/aud/exports` (P9.5), `/aud/optimiseur/choix`. Limite : le journal est relu en entier à chaque requête (à mesurer en P10). Suite : P9.4 (PRD et DAT).
+
 ## 2026-12-20 : P9.2 faite (tableau de bord et carte DIR)
 
 Pages `/tableau-de-bord` et `/carte` (58 wilayas, carte schématique saisie à la main), export PDF par impression (non audité), requêtes en série avec cache de 10 min (`lib/requetes.ts`). Délai de calcul des groupes anti-inférence porté de 5 à 15 s (les flux mensuels prenaient 4,3 s et plus). Vérifié en `mock` avec un profil DIR et un refus de page pour PRD. À traiter : l'historique anti-recoupement grossit à chaque chargement du tableau de bord (à mesurer en P10) ; le Copilot expose 12 mois de flux, et non 3. Suite : P9.3 (AUD).
